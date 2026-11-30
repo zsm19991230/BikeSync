@@ -63,6 +63,13 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
 
+            // Verify stored logins in the background so expired credentials show up
+            // on the connection page without waiting for a sync to fail.
+            _ = _host.GetRequiredService<AccountHealthService>().CheckAllAsync();
+
+            // Reattach the riding data overlay if it was enabled last time.
+            _host.GetRequiredService<RidingHudService>().TryRestore();
+
             _logger.LogInformation("BikeSync started.");
         }
         catch (Exception ex)

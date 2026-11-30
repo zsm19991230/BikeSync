@@ -34,10 +34,19 @@ public sealed class SyncService
         ActivityQuery query,
         CancellationToken cancellationToken)
     {
-        var account = await GetFreshAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+        var account = await GetFreshAccountTrackedAsync(accountId, cancellationToken).ConfigureAwait(false);
         var provider = _providers.Get(account.Platform);
-        var activities = await provider.ListActivitiesAsync(account, query, cancellationToken)
-            .ConfigureAwait(false);
+        IReadOnlyList<ActivitySummary> activities;
+        try
+        {
+            activities = await provider.ListActivitiesAsync(account, query, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (PlatformApiException ex) when (CredentialStateRules.IsAuthenticationFailure(ex))
+        {
+            await TryMarkCredentialInvalidAsync(account.Id, ex.Message).ConfigureAwait(false);
+            throw;
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -70,6 +79,35 @@ public sealed class SyncService
         return refreshed;
     }
 
+    private async Task<PlatformAccount> GetFreshAccountTrackedAsync(
+        Guid accountId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetFreshAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (PlatformApiException ex) when (CredentialStateRules.IsAuthenticationFailure(ex))
+        {
+            await TryMarkCredentialInvalidAsync(accountId, ex.Message).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task TryMarkCredentialInvalidAsync(Guid accountId, string message)
+    {
+        try
+        {
+            await _accounts
+                .SetCredentialStateAsync(accountId, CredentialState.Invalid, message, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not record invalid credentials for {AccountId}.", accountId);
+        }
+    }
+
     public async Task<SyncSummary> ImportAsync(
         SyncRequest request,
         IProgress<SyncProgress>? progress,
@@ -85,9 +123,9 @@ public sealed class SyncService
             throw new InvalidOperationException("请先选择要导入的活动。");
         }
 
-        var source = await GetFreshAccountAsync(request.SourceAccount.Id, cancellationToken)
+        var source = await GetFreshAccountTrackedAsync(request.SourceAccount.Id, cancellationToken)
             .ConfigureAwait(false);
-        var target = await GetFreshAccountAsync(request.TargetAccount.Id, cancellationToken)
+        var target = await GetFreshAccountTrackedAsync(request.TargetAccount.Id, cancellationToken)
             .ConfigureAwait(false);
         var sourceProvider = _providers.Get(source.Platform);
         var targetProvider = _providers.Get(target.Platform);
@@ -167,6 +205,14 @@ public sealed class SyncService
             catch (Exception ex) when (ex is PlatformApiException or PlatformConfigurationException or
                                            IOException or InvalidOperationException)
             {
+                if (ex is PlatformApiException api && CredentialStateRules.IsAuthenticationFailure(api))
+                {
+                    var failingAccountId = api.Platform == target.Platform && target.Platform != source.Platform
+                        ? target.Id
+                        : source.Id;
+                    await TryMarkCredentialInvalidAsync(failingAccountId, api.Message).ConfigureAwait(false);
+                }
+
                 _logger.LogWarning(
                     ex,
                     "Import failed for {Platform}/{ActivityId}.",

@@ -72,6 +72,14 @@ public sealed class JsonAccountStore : IAccountStore
                         AccessTokenExpiresAt = stored.AccessTokenExpiresAt,
                         Scope = stored.Scope,
                         ConnectedAt = stored.ConnectedAt,
+                        CredentialState = Enum.TryParse<CredentialState>(
+                            stored.CredentialState,
+                            ignoreCase: true,
+                            out var credentialState)
+                            ? credentialState
+                            : CredentialState.Unknown,
+                        CredentialCheckedAt = stored.CredentialCheckedAt,
+                        CredentialError = stored.CredentialError,
                     });
                 }
                 catch (InvalidOperationException ex)
@@ -110,6 +118,9 @@ public sealed class JsonAccountStore : IAccountStore
                     AccessTokenExpiresAt = account.AccessTokenExpiresAt,
                     Scope = account.Scope,
                     ConnectedAt = account.ConnectedAt,
+                    CredentialState = account.CredentialState.ToString(),
+                    CredentialCheckedAt = account.CredentialCheckedAt,
+                    CredentialError = account.CredentialError,
                 }).ToList(),
             };
 
@@ -142,5 +153,8 @@ public sealed class JsonAccountStore : IAccountStore
         public DateTimeOffset? AccessTokenExpiresAt { get; set; }
         public string? Scope { get; set; }
         public DateTimeOffset ConnectedAt { get; set; } = DateTimeOffset.Now;
+        public string? CredentialState { get; set; }
+        public DateTimeOffset? CredentialCheckedAt { get; set; }
+        public string? CredentialError { get; set; }
     }
 }

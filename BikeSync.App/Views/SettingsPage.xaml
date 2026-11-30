@@ -147,6 +147,136 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Riding data overlay -->
+                    <Border Style="{StaticResource CardStyle}" Padding="22" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="38" Height="38" CornerRadius="11"
+                                            Background="#18FF7A18">
+                                        <ui:SymbolIcon Symbol="Desktop24" FontSize="18"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="骑行数据悬浮窗"
+                                                   FontSize="15"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="框选 MyWhoosh 的数据区域并置顶显示，可框选多个区域生成多个小窗。"
+                                                   Style="{StaticResource CaptionStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border Style="{StaticResource PillStyle}"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="7" Height="7"
+                                                 Fill="{Binding HudStateColor, Converter={StaticResource HexToBrush}}"
+                                                 VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding HudStateText}"
+                                                   FontSize="9.5"
+                                                   Margin="6,0,0,0"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox ItemsSource="{Binding HudTargets}"
+                                          SelectedItem="{Binding SelectedHudTarget, Mode=TwoWay}"
+                                          DisplayMemberPath="DisplayName"
+                                          Height="38" />
+                                <ui:Button Grid.Column="1"
+                                           Icon="{ui:SymbolIcon Symbol=ArrowSync24}"
+                                           Command="{Binding RefreshHudTargetsCommand}"
+                                           Style="{StaticResource GhostButtonStyle}"
+                                           Height="38"
+                                           Margin="8,0,0,0"
+                                           ToolTip="刷新窗口列表" />
+                                <ui:Button Grid.Column="2"
+                                           Content="{Binding HudGameActionText}"
+                                           Command="{Binding ToggleGameVisibilityCommand}"
+                                           Style="{StaticResource GhostButtonStyle}"
+                                           Height="38"
+                                           Margin="8,0,0,0"
+                                           ToolTip="隐藏游戏时悬浮窗继续实时刷新，屏幕上不再显示 MyWhoosh" />
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <ui:Button Content="框选数据区域"
+                                           Icon="{ui:SymbolIcon Symbol=Crop24}"
+                                           Command="{Binding PickHudRegionCommand}"
+                                           Style="{StaticResource SecondaryButtonStyle}" />
+                                <ui:Button Content="{Binding HudToggleText}"
+                                           Command="{Binding ToggleHudCommand}"
+                                           Style="{StaticResource PrimaryButtonStyle}"
+                                           Margin="8,0,0,0" />
+                                <Border Style="{StaticResource PillStyle}"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding HudRegionText}"
+                                               FontSize="9.5"
+                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Border>
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding HudRegions}" Margin="0,10,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Style="{StaticResource PillStyle}"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Label}"
+                                                           FontSize="9.5"
+                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Border>
+                                            <ui:Button Grid.Column="1"
+                                                       Icon="{ui:SymbolIcon Symbol=Delete24}"
+                                                       Command="{Binding DataContext.RemoveHudRegionCommand,
+                                                                 RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       CommandParameter="{Binding}"
+                                                       Style="{StaticResource GhostButtonStyle}"
+                                                       Height="26"
+                                                       Padding="7,0"
+                                                       Margin="8,0,0,0"
+                                                       ToolTip="删除该镜像区域" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="{Binding HudStatus}"
+                                       Style="{StaticResource CaptionStyle}"
+                                       Margin="0,10,0,0"
+                                       TextWrapping="Wrap"
+                                       LineHeight="17" />
+
+                            <Border Background="#0BFFFFFF"
+                                    BorderBrush="{DynamicResource BorderSoftBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="9"
+                                    Padding="10,8"
+                                    Margin="0,11,0,0">
+                                <TextBlock Text="提示：MyWhoosh 默认就是「无边框全屏」，无需再找窗口化选项，可直接使用。若悬浮窗黑屏，说明游戏处于独占全屏；另外游戏被完全遮挡后若暂停渲染，画面会暂时冻结，切回游戏即可恢复。"
+                                           FontSize="10.5"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           TextWrapping="Wrap"
+                                           LineHeight="16" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Strava -->
                     <Border Style="{StaticResource CardStyle}" Padding="22">
                         <StackPanel>

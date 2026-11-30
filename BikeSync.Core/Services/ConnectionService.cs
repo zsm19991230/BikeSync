@@ -31,7 +31,7 @@ public sealed class ConnectionService
     public async Task<PlatformAccount> ConnectStravaAsync(CancellationToken cancellationToken)
     {
         var result = await _stravaOAuth.ConnectAsync(cancellationToken).ConfigureAwait(false);
-        return await _accounts.UpsertAsync(result.Account, cancellationToken).ConfigureAwait(false);
+        return await _accounts.UpsertAsync(MarkVerified(result.Account), cancellationToken).ConfigureAwait(false);
     }
 
     public Task DisconnectAsync(Guid accountId, CancellationToken cancellationToken) =>
@@ -75,7 +75,7 @@ public sealed class ConnectionService
     {
         var account = await _myWhooshAuth.ConnectAsync(username, password, deviceId, cancellationToken)
             .ConfigureAwait(false);
-        return await _accounts.UpsertAsync(account, cancellationToken).ConfigureAwait(false);
+        return await _accounts.UpsertAsync(MarkVerified(account), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<PlatformAccount> ConnectIGpsportAsync(
@@ -85,7 +85,7 @@ public sealed class ConnectionService
     {
         var account = await _igpsportAuth.ConnectAsync(username, password, cancellationToken)
             .ConfigureAwait(false);
-        return await _accounts.UpsertAsync(account, cancellationToken).ConfigureAwait(false);
+        return await _accounts.UpsertAsync(MarkVerified(account), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<PlatformAccount> ConnectXingzheAsync(
@@ -95,7 +95,7 @@ public sealed class ConnectionService
     {
         var account = await _xingzheAuth.ConnectAsync(username, password, cancellationToken)
             .ConfigureAwait(false);
-        return await _accounts.UpsertAsync(account, cancellationToken).ConfigureAwait(false);
+        return await _accounts.UpsertAsync(MarkVerified(account), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<PlatformAccount> ConnectWithCredentialsAsync(
@@ -115,6 +115,13 @@ public sealed class ConnectionService
             ConnectedAt = DateTimeOffset.Now,
         };
 
-        return await _accounts.UpsertAsync(account, cancellationToken).ConfigureAwait(false);
+        return await _accounts.UpsertAsync(MarkVerified(account), cancellationToken).ConfigureAwait(false);
     }
+
+    private static PlatformAccount MarkVerified(PlatformAccount account) => account with
+    {
+        CredentialState = CredentialState.Valid,
+        CredentialError = null,
+        CredentialCheckedAt = DateTimeOffset.Now,
+    };
 }

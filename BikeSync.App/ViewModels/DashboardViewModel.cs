@@ -84,14 +84,16 @@ public sealed partial class DashboardViewModel : ObservableObject, IPageAware
         foreach (var descriptor in PlatformCatalog.All)
         {
             var accounts = _session.Accounts.Where(a => a.Platform == descriptor.Id).ToArray();
+            var invalid = accounts.Length > 0 && accounts[0].IsCredentialInvalid;
             Platforms.Add(new PlatformStatusViewModel
             {
                 Descriptor = descriptor,
                 IsConnected = accounts.Length > 0,
+                IsCredentialInvalid = invalid,
                 AccountName = accounts.FirstOrDefault()?.DisplayName ?? "未连接",
-                StatusText = accounts.Length > 0
-                    ? $"已连接 · {accounts[0].AuthLabel}"
-                    : "点击连接",
+                StatusText = accounts.Length == 0
+                    ? "点击连接"
+                    : invalid ? "登录已失效 · 请重新授权" : $"已连接 · {accounts[0].AuthLabel}",
             });
         }
 

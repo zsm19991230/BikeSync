@@ -33,34 +33,55 @@ public sealed class AccountCardViewModel
     };
 
     public string AccountName => Account?.DisplayName ?? "尚未连接";
-    public string DotColor => IsConnected ? "#34D399" : "#66798E";
+
+    public bool HasInvalidCredentials => Account?.CredentialState == CredentialState.Invalid;
+
+    public string DotColor => Account is null
+        ? "#66798E"
+        : HasInvalidCredentials ? "#F87171" : "#34D399";
     public string StatusText => Account is null
         ? "未连接"
-        : $"已连接 · {Account.AuthLabel}";
+        : HasInvalidCredentials
+            ? "登录已失效 · 需要重新授权"
+            : $"已连接 · {Account.AuthLabel}";
     public string StatusDetail => Account is null
         ? Descriptor.AuthSummary
-        : $"账户 ID {Account.UserId} · 上次连接 {Account.ConnectedAt.LocalDateTime:MM-dd HH:mm}";
-    public string PrimaryActionText => IsConnected ? "重新授权" : "连接账户";
+        : HasInvalidCredentials
+            ? $"请重新授权后继续同步 · 检查于 {CheckTimeText}"
+            : $"账户 ID {Account.UserId} · 上次连接 {Account.ConnectedAt.LocalDateTime:MM-dd HH:mm}";
+    public string CredentialError => Account?.CredentialError is { Length: > 0 } error
+        ? error
+        : "登录凭据已失效，请重新授权后继续同步。";
+    public string PrimaryActionText => IsConnected
+        ? HasInvalidCredentials ? "重新登录" : "重新授权"
+        : "连接账户";
     public string ConnectionDot => IsConnected ? "●" : "○";
     public bool ShowsConfigHint => Descriptor.Id == PlatformId.Strava && !StravaConfigured;
     public string ConfigHint => "需要先配置 Strava API 应用";
+
+    private string CheckTimeText => Account?.CredentialCheckedAt is { } checkedAt
+        ? checkedAt.LocalDateTime.ToString("MM-dd HH:mm")
+        : "尚未检查";
 }
 
 public sealed partial class AccountsViewModel : ObservableObject, IPageAware
 {
     private readonly AppSession _session;
     private readonly ConnectionService _connections;
+    private readonly AccountHealthService _health;
     private readonly NavigationService _navigation;
     private readonly NotificationService _notifications;
 
     public AccountsViewModel(
         AppSession session,
         ConnectionService connections,
+        AccountHealthService health,
         NavigationService navigation,
         NotificationService notifications)
     {
         _session = session;
         _connections = connections;
+        _health = health;
         _navigation = navigation;
         _notifications = notifications;
         _session.Changed += (_, _) => RebuildCards();
@@ -156,11 +177,15 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
         ConnectCommand.NotifyCanExecuteChanged();
     }
 
-    public Task OnNavigatedToAsync()
+    public async Task OnNavigatedToAsync()
     {
         _session.RefreshAccounts();
         RebuildCards();
-        return Task.CompletedTask;
+
+        // Revalidate in the background so an expired login is reported here
+        // instead of surfacing only when a sync fails.
+        await _health.CheckAllAsync().ConfigureAwait(true);
+        RebuildCards();
     }
 
     private void RebuildCards()

@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using BikeSync.App.Services;
+using BikeSync.App.Views;
 using BikeSync.Core.Models;
 using BikeSync.Core.Services;
 using BikeSync.Core.Updates;
@@ -20,6 +21,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
     private readonly NotificationService _notifications;
     private readonly UpdateService _updates;
     private readonly ThemeService _themeService;
+    private readonly RidingHudService _hud;
     private UpdateInfo? _availableUpdate;
     private string _selectedThemeId = "ember";
     private bool _suppressThemeApply;
@@ -29,13 +31,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
         AppPaths paths,
         NotificationService notifications,
         UpdateService updates,
-        ThemeService themeService)
+        ThemeService themeService,
+        RidingHudService hud)
     {
         _session = session;
         _paths = paths;
         _notifications = notifications;
         _updates = updates;
         _themeService = themeService;
+        _hud = hud;
+        _hud.StateChanged += (_, _) => OnHudStateChanged();
 
         Themes = new ObservableCollection<ThemeOptionViewModel>(
             themeService.Available.Select(palette => new ThemeOptionViewModel
@@ -52,9 +57,17 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
     }
 
     public ObservableCollection<ThemeOptionViewModel> Themes { get; }
+    public ObservableCollection<HudTargetWindow> HudTargets { get; } = new();
+    public ObservableCollection<HudRegionItem> HudRegions { get; } = new();
 
     [ObservableProperty]
     private ThemeOptionViewModel? _selectedTheme;
+
+    [ObservableProperty]
+    private HudTargetWindow? _selectedHudTarget;
+
+    [ObservableProperty]
+    private string _hudStatus = string.Empty;
 
     [ObservableProperty]
     private string _stravaClientId = string.Empty;
@@ -113,6 +126,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
         !string.IsNullOrWhiteSpace(StravaClientId) && !string.IsNullOrWhiteSpace(StravaClientSecret);
 
     public string StravaConfigStatus => IsStravaConfigured ? "已配置" : "未配置";
+
+    public bool HudIsVisible => _hud.IsVisible;
+    public string HudStateText => HudIsVisible ? "运行中" : "已关闭";
+    public string HudStateColor => HudIsVisible ? "#34D399" : "#66798E";
+    public string HudToggleText => HudIsVisible ? "关闭悬浮窗" : "开启悬浮窗";
+    public string HudGameActionText => _session.Settings.Current.RidingHud.GameHidden
+        ? "恢复游戏窗口"
+        : "隐藏游戏";
+    public bool HasHudRegion => _session.Settings.Current.RidingHud.HasRegion;
+    public string HudRegionText => HasHudRegion
+        ? $"{_session.Settings.Current.RidingHud.Regions.Count} 个区域"
+        : "未框选";
+
+    partial void OnSelectedHudTargetChanged(HudTargetWindow? value) => UpdateHudStatus();
 
     partial void OnIsUpdateAvailableChanged(bool value) =>
         OnPropertyChanged(nameof(CanInstallUpdate));
@@ -178,6 +205,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
 
         _suppressThemeApply = false;
         StatusText = string.Empty;
+        RefreshHudRegionList();
+        RefreshHudTargets();
+        UpdateHudStatus();
     }
 
     [RelayCommand]
@@ -210,6 +240,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
                     ClientSecret = StravaClientSecret,
                     RedirectUri = StravaAppSettings.DefaultRedirectUri,
                 },
+                RidingHud = _session.Settings.Current.RidingHud,
             };
 
             await _session.Settings.SaveAsync(settings);
@@ -227,8 +258,307 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
         }
     }
 
-    private async Task PersistThemeAsync(ThemeOptionViewModel theme)
+    [RelayCommand]
+    private void RefreshHudTargets()
     {
+        var previous = SelectedHudTarget?.ProcessName
+            ?? _session.Settings.Current.RidingHud.TargetProcess;
+        var windows = _hud.GetCandidateWindows();
+
+        HudTargets.Clear();
+        foreach (var window in windows)
+        {
+            HudTargets.Add(window);
+        }
+
+        SelectedHudTarget = HudTargets.FirstOrDefault(w =>
+                string.Equals(w.ProcessName, previous, StringComparison.OrdinalIgnoreCase))
+            ?? HudTargets.FirstOrDefault(w =>
+                w.ProcessName.Contains("whoosh", StringComparison.OrdinalIgnoreCase))
+            ?? HudTargets.FirstOrDefault();
+
+        UpdateHudStatus();
+    }
+
+    [RelayCommand]
+    private async Task PickHudRegionAsync()
+    {
+        if (SelectedHudTarget is null)
+        {
+            _notifications.Warning("请先选择要显示的程序窗口。");
+            return;
+        }
+
+        var target = _hud.FindTarget(SelectedHudTarget.ProcessName);
+        if (target is null)
+        {
+            _notifications.Warning("目标窗口已经关闭，请刷新窗口列表。");
+            RefreshHudTargets();
+            return;
+        }
+
+        // The overlay must be placed over the game, so bring a parked window back first.
+        if (_session.Settings.Current.RidingHud.GameHidden)
+        {
+            _hud.RestoreTarget();
+        }
+
+        // Minimize our own window so it does not overlap the game underneath the
+        // translucent selection overlay, then bring the target to the front.
+        var main = Application.Current?.MainWindow;
+        var previousState = main?.WindowState ?? WindowState.Normal;
+        RegionSelectionWindow? picker = null;
+        var accepted = false;
+        try
+        {
+            // Minimize our window first; minimizing the foreground window makes
+            // Windows reactivate the previously used app, so switch to the game
+            // afterwards (BringTargetToFront uses AttachThreadInput to bypass the
+            // foreground lock).
+            if (main is not null && main.WindowState != WindowState.Minimized)
+            {
+                main.WindowState = WindowState.Minimized;
+            }
+
+            _hud.BringTargetToFront(target.Handle);
+
+            picker = new RegionSelectionWindow(target.Handle);
+            accepted = picker.ShowDialog() == true;
+        }
+        finally
+        {
+            if (main is not null && previousState != WindowState.Minimized)
+            {
+                main.WindowState = previousState;
+                main.Activate();
+            }
+        }
+
+        if (!accepted || picker?.SelectedRegion is not { } region)
+        {
+            return;
+        }
+
+        var settings = _session.Settings.Current.RidingHud;
+        settings.Normalize();
+        settings.TargetProcess = target.ProcessName;
+        settings.Enabled = true;
+
+        var windowWidth = Math.Clamp(region.Width, 220, 640);
+        settings.Regions.Add(new RidingHudRegionSettings
+        {
+            SourceX = region.X,
+            SourceY = region.Y,
+            SourceWidth = region.Width,
+            SourceHeight = region.Height,
+            WindowWidth = windowWidth,
+            WindowHeight = Math.Max(
+                80,
+                (int)Math.Round(windowWidth * region.Height / (double)region.Width)),
+        });
+
+        await PersistRidingHudAsync();
+        RefreshHudRegionList();
+
+        _hud.ResetAutoAttach();
+        if (!_hud.Show(target, settings))
+        {
+            _notifications.Error(_hud.LastError ?? "无法创建悬浮窗。");
+            NotifyHudChanged();
+            return;
+        }
+
+        NotifyHudChanged();
+        _notifications.Success(
+            $"已添加第 {settings.Regions.Count} 个镜像区域。拖动边缘可缩放，右键可关闭。");
+    }
+
+    [RelayCommand]
+    private async Task RemoveHudRegionAsync(HudRegionItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        var settings = _session.Settings.Current.RidingHud;
+        if (!settings.Regions.Remove(item.Settings))
+        {
+            return;
+        }
+
+        await PersistRidingHudAsync();
+
+        if (settings.Regions.Count == 0)
+        {
+            settings.Enabled = false;
+            await PersistRidingHudAsync();
+            _hud.Hide();
+        }
+        else if (_hud.IsVisible)
+        {
+            var target = _hud.FindTarget(settings.TargetProcess);
+            if (target is null)
+            {
+                _hud.Hide();
+            }
+            else
+            {
+                _hud.Show(target, settings);
+            }
+        }
+
+        RefreshHudRegionList();
+        NotifyHudChanged();
+    }
+
+    [RelayCommand]
+    private void ToggleGameVisibility()
+    {
+        var settings = _session.Settings.Current.RidingHud;
+        if (settings.GameHidden)
+        {
+            if (!_hud.RestoreTarget())
+            {
+                _notifications.Warning("没有找到正在运行的 MyWhoosh 窗口。");
+                return;
+            }
+
+            _notifications.Success("已恢复 MyWhoosh 窗口。");
+        }
+        else
+        {
+            if (!_hud.HideTarget())
+            {
+                _notifications.Warning("没有找到正在运行的 MyWhoosh 窗口。");
+                return;
+            }
+
+            _notifications.Success(
+                "已隐藏 MyWhoosh，悬浮窗继续实时刷新；点「恢复游戏窗口」可回到游戏。");
+        }
+
+        NotifyHudChanged();
+    }
+
+    [RelayCommand]
+    private async Task ToggleHudAsync()
+    {
+        if (_hud.IsVisible)
+        {
+            _hud.Hide();
+            NotifyHudChanged();
+            return;
+        }
+
+        if (SelectedHudTarget is null)
+        {
+            _notifications.Warning("请先选择要显示的程序窗口。");
+            return;
+        }
+
+        var settings = _session.Settings.Current.RidingHud;
+        if (!settings.HasRegion)
+        {
+            _notifications.Warning("请先点「框选数据区域」，在 MyWhoosh 上拖出要显示的部分。");
+            return;
+        }
+
+        var target = _hud.FindTarget(SelectedHudTarget.ProcessName);
+        if (target is null)
+        {
+            _notifications.Warning("目标窗口已经关闭，请刷新窗口列表。");
+            RefreshHudTargets();
+            return;
+        }
+
+        settings.TargetProcess = target.ProcessName;
+        settings.Enabled = true;
+        await PersistRidingHudAsync();
+        _hud.ResetAutoAttach();
+
+        if (!_hud.Show(target, settings))
+        {
+            _notifications.Error(_hud.LastError ?? "无法创建悬浮窗。");
+        }
+
+        RefreshHudRegionList();
+        NotifyHudChanged();
+    }
+
+    private void OnHudStateChanged()
+    {
+        if (Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(OnHudStateChanged);
+            return;
+        }
+
+        NotifyHudChanged();
+    }
+
+    private void NotifyHudChanged()
+    {
+        OnPropertyChanged(nameof(HudIsVisible));
+        OnPropertyChanged(nameof(HudStateText));
+        OnPropertyChanged(nameof(HudStateColor));
+        OnPropertyChanged(nameof(HudToggleText));
+        OnPropertyChanged(nameof(HudGameActionText));
+        OnPropertyChanged(nameof(HasHudRegion));
+        OnPropertyChanged(nameof(HudRegionText));
+        UpdateHudStatus();
+    }
+
+    private void UpdateHudStatus()
+    {
+        var settings = _session.Settings.Current.RidingHud;
+        var count = settings.Regions.Count;
+        if (_hud.IsVisible)
+        {
+            HudStatus = $"悬浮窗运行中 · {count} 个区域";
+        }
+        else if (SelectedHudTarget is null)
+        {
+            HudStatus = "未检测到可用窗口，请先启动 MyWhoosh 后点击刷新。";
+        }
+        else if (!settings.HasRegion)
+        {
+            HudStatus = "已选择窗口，尚未框选数据区域。每次框选会新增一个镜像窗口。";
+        }
+        else if (!string.IsNullOrWhiteSpace(_hud.LastError))
+        {
+            HudStatus = _hud.LastError!;
+        }
+        else
+        {
+            HudStatus = $"已就绪 · {count} 个区域";
+        }
+    }
+
+    private void RefreshHudRegionList()
+    {
+        var settings = _session.Settings.Current.RidingHud;
+        settings.Normalize();
+        HudRegions.Clear();
+        for (var index = 0; index < settings.Regions.Count; index++)
+        {
+            HudRegions.Add(new HudRegionItem(index + 1, settings.Regions[index]));
+        }
+    }
+
+    private async Task PersistRidingHudAsync()
+    {
+        try
+        {
+            await _session.Settings.SaveAsync(_session.Settings.Current);
+        }
+        catch (Exception ex)
+        {
+            _notifications.Error("保存悬浮窗设置失败：" + ex.Message);
+        }
+    }
+
+    private async Task PersistThemeAsync(ThemeOptionViewModel theme)    {
         try
         {
             var current = _session.Settings.Current;
@@ -238,6 +568,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
                 SaveActivityCopies = current.SaveActivityCopies,
                 Theme = theme.Id,
                 Strava = current.Strava,
+                RidingHud = current.RidingHud,
             };
 
             await _session.Settings.SaveAsync(settings);
@@ -439,4 +770,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
             _notifications.Error("无法打开目标位置。");
         }
     }
+}
+
+public sealed class HudRegionItem
+{
+    public HudRegionItem(int index, RidingHudRegionSettings settings)
+    {
+        Index = index;
+        Settings = settings;
+    }
+
+    public int Index { get; }
+    public RidingHudRegionSettings Settings { get; }
+
+    public string Label => $"区域 {Index} · {Settings.SourceWidth} × {Settings.SourceHeight}";
 }

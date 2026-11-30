@@ -106,6 +106,24 @@
                                     </Border>
 
                                     <StackPanel Grid.Row="3" Margin="0,13,0,0">
+                                        <Border Background="#18F87171"
+                                                BorderBrush="#44F87171"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="9,7"
+                                                Margin="0,0,0,8"
+                                                Visibility="{Binding HasInvalidCredentials, Converter={StaticResource BoolToVisibility}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon Symbol="Warning24" FontSize="13"
+                                                               Foreground="{StaticResource DangerBrush}" />
+                                                <TextBlock Text="{Binding CredentialError}"
+                                                           Margin="6,0,0,0"
+                                                           FontSize="10.5"
+                                                           Foreground="#FFFCA5A5"
+                                                           TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Border>
+
                                         <Border Background="#15FFB020"
                                                 BorderBrush="#33FFB020"
                                                 BorderThickness="1"

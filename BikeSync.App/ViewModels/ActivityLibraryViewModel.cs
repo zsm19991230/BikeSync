@@ -42,12 +42,13 @@ public sealed partial class ActivityLibraryViewModel : ObservableObject, IPageAw
 
         DateRanges = new[]
         {
+            new DateRangeOption("当日", DateRangePreset.Today),
             new DateRangeOption("最近 30 天", DateRangePreset.Last30Days),
             new DateRangeOption("最近 90 天", DateRangePreset.Last90Days),
             new DateRangeOption("今年", DateRangePreset.ThisYear),
             new DateRangeOption("自定义", DateRangePreset.Custom),
         };
-        SelectedRange = DateRanges[1];
+        SelectedRange = DateRanges[0];
         FromDate = DateTime.Today.AddDays(-90);
         ToDate = DateTime.Today;
 
@@ -127,6 +128,36 @@ public sealed partial class ActivityLibraryViewModel : ObservableObject, IPageAw
     partial void OnSelectedRangeChanged(DateRangeOption? value)
     {
         OnPropertyChanged(nameof(IsCustomRange));
+
+        // Re-filter the cached activities immediately so switching the range
+        // updates the list without forcing another platform request.
+        if (!IsBusy && HasLoaded && SelectedSource is not null)
+        {
+            _ = ReapplyCachedAsync();
+        }
+    }
+
+    private async Task ReapplyCachedAsync()
+    {
+        if (SelectedSource is not { } source)
+        {
+            return;
+        }
+
+        ActivityCacheEntry? entry = null;
+        try
+        {
+            entry = await _cache.GetAsync(source.Id).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        if (entry is not null && SelectedSource?.Id == source.Id)
+        {
+            ApplyCached(entry);
+        }
     }
 
     partial void OnSelectedSourceChanged(AccountOption? value)
@@ -396,7 +427,7 @@ public sealed partial class ActivityLibraryViewModel : ObservableObject, IPageAw
 
     private ActivityQuery BuildQuery()
     {
-        var preset = SelectedRange?.Preset ?? DateRangePreset.Last90Days;
+        var preset = SelectedRange?.Preset ?? DateRangePreset.Today;
         if (preset != DateRangePreset.Custom)
         {
             return ActivityQuery.ForPreset(preset) with

@@ -99,6 +99,61 @@ public sealed class AccountService
         AccountsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Records the outcome of a credential check. Only writes and notifies when the
+    /// state actually changes, so periodic background checks stay cheap.
+    /// </summary>
+    public async Task SetCredentialStateAsync(
+        Guid accountId,
+        CredentialState state,
+        string? error = null,
+        CancellationToken cancellationToken = default)
+    {
+        var changed = false;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var index = _accounts.FindIndex(a => a.Id == accountId);
+            if (index < 0)
+            {
+                return;
+            }
+
+            var current = _accounts[index];
+            var normalizedError = state == CredentialState.Invalid && !string.IsNullOrWhiteSpace(error)
+                ? error.Trim()
+                : null;
+            var unchanged = current.CredentialState == state && current.CredentialError == normalizedError;
+            var now = DateTimeOffset.Now;
+
+            // Skip redundant writes when a failing sync reports the same state repeatedly.
+            if (unchanged &&
+                current.CredentialCheckedAt is { } lastChecked &&
+                now - lastChecked < TimeSpan.FromSeconds(30))
+            {
+                return;
+            }
+
+            _accounts[index] = current with
+            {
+                CredentialState = state,
+                CredentialError = normalizedError,
+                CredentialCheckedAt = now,
+            };
+            await _store.SaveAsync(_accounts, cancellationToken).ConfigureAwait(false);
+            changed = true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (changed)
+        {
+            AccountsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public async Task RemoveAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);

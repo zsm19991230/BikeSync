@@ -23,6 +23,9 @@ public class SecretStorageTests
                 AccessToken = "access-secret-value",
                 RefreshToken = "refresh-secret-value",
                 AccessTokenExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
+                CredentialState = CredentialState.Invalid,
+                CredentialCheckedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
+                CredentialError = "登录已失效",
             };
 
             await store.SaveAsync(new[] { account });
@@ -36,6 +39,8 @@ public class SecretStorageTests
             Assert.Equal("access-secret-value", roundTrip.AccessToken);
             Assert.Equal("refresh-secret-value", roundTrip.RefreshToken);
             Assert.Equal(PlatformId.Strava, roundTrip.Platform);
+            Assert.Equal(CredentialState.Invalid, roundTrip.CredentialState);
+            Assert.Equal("登录已失效", roundTrip.CredentialError);
         }
         finally
         {

@@ -48,6 +48,15 @@ public interface IProviderRegistry
     IPlatformProvider Get(PlatformId platform);
 }
 
+/// <summary>
+/// Optional provider capability: performs a cheap authenticated request so stored
+/// credentials can be checked before the user starts a sync.
+/// </summary>
+public interface IAccountCredentialValidator
+{
+    Task ValidateCredentialsAsync(PlatformAccount account, CancellationToken cancellationToken);
+}
+
 public interface ISyncHistoryStore
 {
     Task<IReadOnlyList<SyncHistoryEntry>> LoadAsync(CancellationToken cancellationToken = default);

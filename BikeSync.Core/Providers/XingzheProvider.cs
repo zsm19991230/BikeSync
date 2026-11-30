@@ -8,7 +8,7 @@ using BikeSync.Core.Models;
 
 namespace BikeSync.Core.Providers;
 
-public sealed class XingzheProvider : IPlatformProvider
+public sealed class XingzheProvider : IPlatformProvider, IAccountCredentialValidator
 {
     private const string BaseUrl = "https://www.imxingzhe.com";
     private const string WorkoutApi = BaseUrl + "/api/v1/pgworkout/";
@@ -29,6 +29,56 @@ public sealed class XingzheProvider : IPlatformProvider
     {
         RequireCookie(account);
         return Task.FromResult(new AccountProfile(account.UserId, account.DisplayName));
+    }
+
+    /// <summary>
+    /// The profile endpoint is local-only for Xingzhe, so hit the activity API
+    /// with a minimal page to detect an expired cookie.
+    /// </summary>
+    public async Task ValidateCredentialsAsync(
+        PlatformAccount account,
+        CancellationToken cancellationToken)
+    {
+        var cookie = RequireCookie(account);
+        JsonDocument document;
+        try
+        {
+            document = await GetJsonAsync(
+                $"{WorkoutApi}?offset=0&limit=1000",
+                cookie,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (PlatformApiException ex) when (ex.StatusCode is 400 or 401 or 403)
+        {
+            throw new PlatformApiException(
+                PlatformId.Xingzhe,
+                401,
+                "行者登录已失效，请在「平台连接」中重新登录。",
+                ex.Detail,
+                ex);
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (!root.TryGetProperty("code", out _))
+            {
+                return;
+            }
+
+            var code = ReadInt(root, "code");
+            if (code == 0)
+            {
+                return;
+            }
+
+            var message = ReadText(root, "msg") ?? ReadText(root, "message") ?? "行者接口返回错误。";
+            throw new PlatformApiException(
+                PlatformId.Xingzhe,
+                code is 400 or 401 ? 401 : 502,
+                "行者登录已失效，请在「平台连接」中重新登录。",
+                message);
+        }
     }
 
     public async Task<IReadOnlyList<ActivitySummary>> ListActivitiesAsync(

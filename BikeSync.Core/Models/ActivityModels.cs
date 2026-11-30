@@ -111,6 +111,7 @@ public sealed class ActivityFile
 
 public enum DateRangePreset
 {
+    Today,
     Last30Days,
     Last90Days,
     ThisYear,
@@ -131,6 +132,12 @@ public sealed record ActivityQuery
         var now = DateTimeOffset.Now;
         return preset switch
         {
+            DateRangePreset.Today => new ActivityQuery
+            {
+                Preset = preset,
+                From = new DateTimeOffset(now.Date, TimeZoneInfo.Local.GetUtcOffset(now.Date)),
+                To = now,
+            },
             DateRangePreset.Last30Days => new ActivityQuery
             {
                 Preset = preset,

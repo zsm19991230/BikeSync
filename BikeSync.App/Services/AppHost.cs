@@ -28,6 +28,7 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<ISyncHistoryStore, SyncHistoryStore>();
         services.AddSingleton<AppSettingsService>();
         services.AddSingleton<AccountService>();
+        services.AddSingleton<AccountHealthService>();
         services.AddSingleton<StravaOAuthService>();
         services.AddSingleton<MyWhooshAuthService>();
         services.AddSingleton<IGpsportSigner>();
@@ -75,6 +76,7 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<NotificationService>();
         services.AddSingleton<NavigationService>();
         services.AddSingleton<ThemeService>();
+        services.AddSingleton<RidingHudService>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AccountsViewModel>();
         services.AddSingleton<ActivityLibraryViewModel>();

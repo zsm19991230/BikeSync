@@ -7,6 +7,17 @@ namespace BikeSync.Tests;
 public sealed class ActivityCacheTests
 {
     [Fact]
+    public void Today_preset_starts_at_local_midnight()
+    {
+        var query = ActivityQuery.ForPreset(DateRangePreset.Today);
+
+        Assert.Equal(DateRangePreset.Today, query.Preset);
+        Assert.Equal(DateTime.Today, query.From.LocalDateTime.Date);
+        Assert.Equal(TimeSpan.Zero, query.From.LocalDateTime.TimeOfDay);
+        Assert.True(query.To >= query.From);
+    }
+
+    [Fact]
     public async Task Cache_round_trips_activity_summaries()
     {
         var root = Path.Combine(AppContext.BaseDirectory, "test-cache", Guid.NewGuid().ToString("N"));

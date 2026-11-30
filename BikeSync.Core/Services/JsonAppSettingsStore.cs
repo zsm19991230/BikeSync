@@ -62,6 +62,9 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                 ? defaultDownloadDirectory
                 : file.DownloadDirectory;
 
+            var ridingHud = file.RidingHud ?? new RidingHudSettings();
+            ridingHud.Normalize();
+
             return new AppSettings
             {
                 DownloadDirectory = downloadDirectory,
@@ -75,6 +78,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                         ? StravaAppSettings.DefaultRedirectUri
                         : file.StravaRedirectUri,
                 },
+                RidingHud = ridingHud,
             };
         }
         finally
@@ -96,6 +100,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                 StravaClientId = settings.Strava.ClientId.Trim(),
                 StravaClientSecretProtected = _protector.Protect(settings.Strava.ClientSecret),
                 StravaRedirectUri = settings.Strava.RedirectUri,
+                RidingHud = settings.RidingHud,
             };
 
             _paths.EnsureCreated();
@@ -115,5 +120,6 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
         public string? StravaClientId { get; set; }
         public string? StravaClientSecretProtected { get; set; }
         public string? StravaRedirectUri { get; set; }
+        public RidingHudSettings? RidingHud { get; set; }
     }
 }

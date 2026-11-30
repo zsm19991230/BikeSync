@@ -1,6 +1,28 @@
+using BikeSync.Core.Abstractions;
+
 namespace BikeSync.Core.Models;
 
 public sealed record AccountProfile(string UserId, string DisplayName, string? AvatarUrl = null);
+
+/// <summary>Result of the last credential check for a stored account.</summary>
+public enum CredentialState
+{
+    Unknown = 0,
+    Valid = 1,
+    Invalid = 2,
+}
+
+public static class CredentialStateRules
+{
+    /// <summary>
+    /// True when the platform rejected the stored credential itself (expired login,
+    /// revoked token or invalid API key) rather than failing for a transient reason.
+    /// </summary>
+    public static bool IsAuthenticationFailure(PlatformApiException exception) =>
+        exception.StatusCode is 401 or 403 ||
+        (exception.Platform == PlatformId.Strava && exception.StatusCode == 400);
+}
+
 
 /// <summary>
 /// In-memory account with decrypted secrets. Never serialize this type directly;
@@ -21,6 +43,13 @@ public sealed record PlatformAccount
     public DateTimeOffset? AccessTokenExpiresAt { get; init; }
     public string? Scope { get; init; }
     public DateTimeOffset ConnectedAt { get; init; } = DateTimeOffset.Now;
+
+    /// <summary>Last known validity of the stored credential. Persisted for offline display.</summary>
+    public CredentialState CredentialState { get; init; } = CredentialState.Unknown;
+    public DateTimeOffset? CredentialCheckedAt { get; init; }
+    public string? CredentialError { get; init; }
+
+    public bool IsCredentialInvalid => CredentialState == CredentialState.Invalid;
 
     public PlatformDescriptor Descriptor => PlatformCatalog.Get(Platform);
 

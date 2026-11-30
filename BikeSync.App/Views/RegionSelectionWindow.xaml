@@ -1,0 +1,59 @@
+<Window x:Class="BikeSync.App.Views.RegionSelectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="框选数据区域"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="#66000000"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        WindowStartupLocation="Manual"
+        Cursor="Cross"
+        Loaded="OnLoaded"
+        KeyDown="OnKeyDown"
+        MouseLeftButtonDown="OnMouseLeftButtonDown"
+        MouseMove="OnMouseMove"
+        MouseLeftButtonUp="OnMouseLeftButtonUp">
+    <Grid>
+        <Border x:Name="SelectionBorder"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                BorderBrush="#FFFF7A18"
+                BorderThickness="2"
+                Background="#22FF7A18"
+                Visibility="Collapsed"
+                IsHitTestVisible="False" />
+
+        <Border Background="#E60D141D"
+                BorderBrush="#33FFFFFF"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="14,9"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,28,0,0"
+                IsHitTestVisible="False">
+            <StackPanel Orientation="Horizontal">
+                <ui:SymbolIcon Symbol="Crop24" FontSize="15"
+                               Foreground="#FFFF9A4D" />
+                <TextBlock Text="拖动框选骑行数据区域 · 完成后自动恢复骑迹同步 · Esc 取消"
+                           Margin="8,0,0,0"
+                           FontSize="12"
+                           Foreground="#FFF2F6FB"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="SizeLabel"
+                   Background="#E60D141D"
+                   Foreground="#FFF2F6FB"
+                   FontSize="11"
+                   Padding="8,3"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top"
+                   Visibility="Collapsed"
+                   IsHitTestVisible="False" />
+    </Grid>
+</Window>

@@ -37,7 +37,10 @@ public sealed class PlatformStatusViewModel
     public string ShortName => Descriptor.ShortName;
     public string Tagline => Descriptor.Tagline;
     public string BrandColor => Descriptor.BrandColor;
-    public string DotColor => IsConnected ? "#34D399" : "#66798E";
+    public bool IsCredentialInvalid { get; init; }
+    public string DotColor => !IsConnected
+        ? "#66798E"
+        : IsCredentialInvalid ? "#F87171" : "#34D399";
     public string ActionText => IsConnected ? "管理" : "去连接";
     public string Initial => Descriptor.Id switch
     {
