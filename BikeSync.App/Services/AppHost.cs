@@ -25,9 +25,11 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
         services.AddSingleton<IAppSettingsStore, JsonAppSettingsStore>();
         services.AddSingleton<IAccountStore, JsonAccountStore>();
+        services.AddSingleton<ICredentialVaultStore, JsonCredentialVaultStore>();
         services.AddSingleton<ISyncHistoryStore, SyncHistoryStore>();
         services.AddSingleton<AppSettingsService>();
         services.AddSingleton<AccountService>();
+        services.AddSingleton<CredentialVaultService>();
         services.AddSingleton<AccountHealthService>();
         services.AddSingleton<StravaOAuthService>();
         services.AddSingleton<MyWhooshAuthService>();
@@ -38,6 +40,7 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<ActivityFileCacheService>();
         services.AddSingleton<ActivityDetailService>();
         services.AddSingleton<MapTileService>();
+        services.AddSingleton<IntervalsCalendarService>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<ConnectionService>();
         services.AddSingleton<IProviderRegistry, ProviderRegistry>();
@@ -79,7 +82,9 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<RidingHudService>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AccountsViewModel>();
+        services.AddSingleton<CredentialVaultViewModel>();
         services.AddSingleton<ActivityLibraryViewModel>();
+        services.AddSingleton<IntervalsCalendarViewModel>();
         services.AddSingleton<SyncViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainWindowViewModel>();

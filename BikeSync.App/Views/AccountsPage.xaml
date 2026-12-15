@@ -102,6 +102,13 @@
                                                        Margin="0,4,0,0"
                                                        TextWrapping="Wrap"
                                                        LineHeight="16" />
+                                            <TextBlock Text="{Binding VaultStatusText}"
+                                                       Style="{StaticResource CaptionStyle}"
+                                                       Foreground="{StaticResource SuccessBrush}"
+                                                       Margin="0,5,0,0"
+                                                       TextWrapping="Wrap"
+                                                       LineHeight="16"
+                                                       Visibility="{Binding HasVaultCredential, Converter={StaticResource BoolToVisibility}}" />
                                         </StackPanel>
                                     </Border>
 
@@ -123,6 +130,17 @@
                                                            TextWrapping="Wrap" />
                                             </StackPanel>
                                         </Border>
+
+                                        <ui:Button Content="用密码箱凭据重连"
+                                                   Command="{Binding DataContext.ReconnectWithVaultCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                   CommandParameter="{Binding}"
+                                                   Style="{StaticResource SecondaryButtonStyle}"
+                                                   Foreground="{StaticResource SuccessBrush}"
+                                                   FontSize="11.5"
+                                                   MinHeight="32"
+                                                   HorizontalAlignment="Left"
+                                                   Margin="0,0,0,8"
+                                                   Visibility="{Binding CanReconnectWithVault, Converter={StaticResource BoolToVisibility}}" />
 
                                         <Border Background="#15FFB020"
                                                 BorderBrush="#33FFB020"
@@ -196,7 +214,7 @@
                             <TextBlock Text="Windows DPAPI 本地保险箱"
                                        FontSize="13"
                                        FontWeight="SemiBold" />
-                            <TextBlock Text="访问令牌、刷新令牌与 API Key 使用当前 Windows 用户的 DPAPI 加密后存入本机。应用不上传、不联网备份凭据，也不会把密码写入日志。"
+                            <TextBlock Text="登录密码、访问令牌、刷新令牌与 API Key 使用当前 Windows 用户的 DPAPI 加密后存入本机。应用不上传、不联网备份凭据，也不会把密码写入日志。"
                                        Style="{StaticResource CaptionStyle}"
                                        Margin="0,5,0,0"
                                        TextWrapping="Wrap"
@@ -287,9 +305,34 @@
                                         PlaceholderText="{Binding AccountPasswordPlaceholder}"
                                         RevealButtonEnabled="True"
                                         Height="40" />
-                        <TextBlock Text="密码只用于换取登录令牌，不会保存；本地仅加密保存访问令牌。"
+
+                        <Border Background="#1534D399"
+                                BorderBrush="#3334D399"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="9,7"
+                                Margin="0,11,0,0"
+                                Visibility="{Binding VaultFillHint, Converter={StaticResource StringToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="LockClosed24" FontSize="13"
+                                               Foreground="{StaticResource SuccessBrush}" />
+                                <TextBlock Text="{Binding VaultFillHint}"
+                                           Margin="6,0,0,0"
+                                           FontSize="10.5"
+                                           Foreground="#FF9BE8C6"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <CheckBox Content="记住密码（用 DPAPI 加密保存到本机密码箱）"
+                                  IsChecked="{Binding RememberPassword, Mode=TwoWay}"
+                                  Margin="0,12,0,0"
+                                  FontSize="12"
+                                  Foreground="{StaticResource TextSecondaryBrush}" />
+
+                        <TextBlock Text="勾选后，登录失效时无需重新输入密码，可直接从平台卡片一键重连。"
                                    Style="{StaticResource CaptionStyle}"
-                                   Margin="0,10,0,0"
+                                   Margin="0,8,0,0"
                                    TextWrapping="Wrap" />
                     </StackPanel>
 

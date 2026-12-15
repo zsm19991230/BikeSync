@@ -70,6 +70,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                 DownloadDirectory = downloadDirectory,
                 SaveActivityCopies = file.SaveActivityCopies,
                 Theme = string.IsNullOrWhiteSpace(file.Theme) ? "Dark" : file.Theme,
+                IntervalsCalendarUrl = file.IntervalsCalendarUrl ?? string.Empty,
                 Strava = new StravaAppSettings
                 {
                     ClientId = file.StravaClientId ?? string.Empty,
@@ -97,6 +98,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                 DownloadDirectory = settings.DownloadDirectory,
                 SaveActivityCopies = settings.SaveActivityCopies,
                 Theme = settings.Theme,
+                IntervalsCalendarUrl = settings.IntervalsCalendarUrl,
                 StravaClientId = settings.Strava.ClientId.Trim(),
                 StravaClientSecretProtected = _protector.Protect(settings.Strava.ClientSecret),
                 StravaRedirectUri = settings.Strava.RedirectUri,
@@ -117,6 +119,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
         public string? DownloadDirectory { get; set; }
         public bool SaveActivityCopies { get; set; } = true;
         public string? Theme { get; set; }
+        public string? IntervalsCalendarUrl { get; set; }
         public string? StravaClientId { get; set; }
         public string? StravaClientSecretProtected { get; set; }
         public string? StravaRedirectUri { get; set; }

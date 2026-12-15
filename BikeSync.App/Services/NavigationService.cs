@@ -6,7 +6,9 @@ public enum AppPage
 {
     Dashboard,
     Accounts,
+    CredentialVault,
     Activities,
+    IntervalsCalendar,
     Sync,
     Settings,
 }

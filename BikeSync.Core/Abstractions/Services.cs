@@ -14,6 +14,12 @@ public interface IAccountStore
     Task SaveAsync(IReadOnlyList<PlatformAccount> accounts, CancellationToken cancellationToken = default);
 }
 
+public interface ICredentialVaultStore
+{
+    Task<IReadOnlyList<VaultCredential>> LoadAsync(CancellationToken cancellationToken = default);
+    Task SaveAsync(IReadOnlyList<VaultCredential> credentials, CancellationToken cancellationToken = default);
+}
+
 public interface IAppSettingsStore
 {
     Task<AppSettings> LoadAsync(string defaultDownloadDirectory, CancellationToken cancellationToken = default);

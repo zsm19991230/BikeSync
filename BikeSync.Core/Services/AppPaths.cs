@@ -11,9 +11,11 @@ public sealed class AppPaths
                             : Path.GetFullPath(environmentRoot));
 
         AccountsFile = Path.Combine(RootDirectory, "accounts.json");
+        CredentialVaultFile = Path.Combine(RootDirectory, "vault.json");
         SettingsFile = Path.Combine(RootDirectory, "settings.json");
         HistoryFile = Path.Combine(RootDirectory, "sync-history.json");
         ActivityCacheFile = Path.Combine(RootDirectory, "activity-cache.json");
+        IntervalsCalendarCacheFile = Path.Combine(RootDirectory, "intervals-calendar.ics");
         LogDirectory = Path.Combine(RootDirectory, "logs");
         // Downloaded activity files are kept so reopening a detail view does not
         // hit the platform again.
@@ -26,9 +28,11 @@ public sealed class AppPaths
 
     public string RootDirectory { get; }
     public string AccountsFile { get; }
+    public string CredentialVaultFile { get; }
     public string SettingsFile { get; }
     public string HistoryFile { get; }
     public string ActivityCacheFile { get; }
+    public string IntervalsCalendarCacheFile { get; }
     public string LogDirectory { get; }
     public string ActivityFileCacheDirectory { get; }
     public string MapTileCacheDirectory { get; }

@@ -90,8 +90,7 @@ public sealed class CountToVisibilityConverter : IValueConverter
         Binding.DoNothing;
 }
 
-public sealed class HexToBrushConverter : IValueConverter
-{
+public sealed class HexToBrushConverter : IValueConverter{
     private static readonly Dictionary<string, Brush> Cache = new(StringComparer.OrdinalIgnoreCase);
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

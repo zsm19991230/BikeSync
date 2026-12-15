@@ -7,6 +7,7 @@ public sealed class AppSettings
     public string DownloadDirectory { get; set; } = string.Empty;
     public bool SaveActivityCopies { get; set; } = true;
     public string Theme { get; set; } = "ember";
+    public string IntervalsCalendarUrl { get; set; } = string.Empty;
     public StravaAppSettings Strava { get; set; } = new();
     public RidingHudSettings RidingHud { get; set; } = new();
 
@@ -15,6 +16,7 @@ public sealed class AppSettings
         DownloadDirectory = defaultDownloadDirectory,
         SaveActivityCopies = true,
         Theme = "ember",
+        IntervalsCalendarUrl = string.Empty,
         Strava = new StravaAppSettings(),
         RidingHud = new RidingHudSettings(),
     };

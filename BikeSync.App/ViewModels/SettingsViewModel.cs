@@ -234,6 +234,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
                 DownloadDirectory = DownloadDirectory.Trim(),
                 SaveActivityCopies = SaveActivityCopies,
                 Theme = _selectedThemeId,
+                IntervalsCalendarUrl = _session.Settings.Current.IntervalsCalendarUrl,
                 Strava = new StravaAppSettings
                 {
                     ClientId = StravaClientId.Trim(),
@@ -567,6 +568,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
                 DownloadDirectory = current.DownloadDirectory,
                 SaveActivityCopies = current.SaveActivityCopies,
                 Theme = theme.Id,
+                IntervalsCalendarUrl = current.IntervalsCalendarUrl,
                 Strava = current.Strava,
                 RidingHud = current.RidingHud,
             };

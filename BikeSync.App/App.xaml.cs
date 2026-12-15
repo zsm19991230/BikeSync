@@ -56,6 +56,9 @@ public partial class App : Application
             var accounts = _host.GetRequiredService<AccountService>();
             await accounts.InitializeAsync();
 
+            var vault = _host.GetRequiredService<CredentialVaultService>();
+            await vault.InitializeAsync();
+
             var session = _host.GetRequiredService<AppSession>();
             await session.InitializeAsync();
 

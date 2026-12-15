@@ -27,6 +27,7 @@ public sealed class MyWhooshAuthService
         {
             Platform = PlatformId.MyWhoosh,
             UserId = session.UserId,
+            WhooshId = session.WhooshId,
             DisplayName = session.DisplayName,
             AccessToken = session.AccessToken,
             DeviceId = session.DeviceId,

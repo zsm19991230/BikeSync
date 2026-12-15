@@ -33,6 +33,8 @@ public sealed record PlatformAccount
     public Guid Id { get; init; } = Guid.NewGuid();
     public required PlatformId Platform { get; init; }
     public required string UserId { get; init; }
+    /// <summary>MyWhoosh 玩家标识，官网课程与训练日历接口使用该 ID。</summary>
+    public string? WhooshId { get; init; }
     public required string DisplayName { get; init; }
     public string? AccessToken { get; init; }
     public string? RefreshToken { get; init; }

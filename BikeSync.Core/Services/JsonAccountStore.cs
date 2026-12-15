@@ -61,6 +61,7 @@ public sealed class JsonAccountStore : IAccountStore
                         Id = stored.Id == Guid.Empty ? Guid.NewGuid() : stored.Id,
                         Platform = platform,
                         UserId = stored.UserId ?? string.Empty,
+                        WhooshId = stored.WhooshId,
                         DisplayName = string.IsNullOrWhiteSpace(stored.DisplayName)
                             ? PlatformCatalog.Get(platform).DisplayName
                             : stored.DisplayName,
@@ -109,6 +110,7 @@ public sealed class JsonAccountStore : IAccountStore
                     Id = account.Id,
                     Platform = account.Platform.ToString(),
                     UserId = account.UserId,
+                    WhooshId = account.WhooshId,
                     DisplayName = account.DisplayName,
                     ProtectedAccessToken = _protector.Protect(account.AccessToken ?? string.Empty),
                     ProtectedRefreshToken = _protector.Protect(account.RefreshToken ?? string.Empty),
@@ -144,6 +146,7 @@ public sealed class JsonAccountStore : IAccountStore
         public Guid Id { get; set; }
         public string? Platform { get; set; }
         public string? UserId { get; set; }
+        public string? WhooshId { get; set; }
         public string? DisplayName { get; set; }
         public string? ProtectedAccessToken { get; set; }
         public string? ProtectedRefreshToken { get; set; }

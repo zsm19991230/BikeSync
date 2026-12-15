@@ -12,6 +12,7 @@ internal sealed record MyWhooshSession(
     string AccessToken,
     string DeviceId,
     string UserId,
+    string WhooshId,
     string DisplayName,
     double Ftp);
 
@@ -127,10 +128,22 @@ internal sealed class MyWhooshApi
         }
 
         var profile = await GetProfileAsync(token, cancellationToken).ConfigureAwait(false);
+        var whooshId = ReadText(root, "WhooshId") ?? ReadText(root, "whooshId");
+        if (string.IsNullOrWhiteSpace(whooshId))
+        {
+            whooshId = profile.WhooshId;
+        }
+
+        if (string.IsNullOrWhiteSpace(whooshId))
+        {
+            whooshId = profile.UserId;
+        }
+
         return new MyWhooshSession(
             token,
             deviceId,
             profile.UserId,
+            whooshId,
             string.IsNullOrWhiteSpace(profile.DisplayName) ? username.Trim() : profile.DisplayName,
             profile.Ftp);
     }
@@ -147,7 +160,7 @@ internal sealed class MyWhooshApi
             .ConfigureAwait(false);
     }
 
-    public async Task<(string UserId, string DisplayName, double Ftp)> GetProfileAsync(
+    public async Task<(string UserId, string WhooshId, string DisplayName, double Ftp)> GetProfileAsync(
         string token,
         CancellationToken cancellationToken)
     {
@@ -157,6 +170,7 @@ internal sealed class MyWhooshApi
             .ConfigureAwait(false);
         var data = document.RootElement.TryGetProperty("data", out var d) ? d : document.RootElement;
         var userId = ReadText(data, "userId") ?? ReadText(data, "whooshId") ?? string.Empty;
+        var whooshId = ReadText(data, "whooshId") ?? ReadText(data, "WhooshId") ?? string.Empty;
         var first = ReadText(data, "firstName");
         var last = ReadText(data, "lastName");
         var display = string.Join(' ', new[] { first, last }.Where(s => !string.IsNullOrWhiteSpace(s)));
@@ -171,7 +185,7 @@ internal sealed class MyWhooshApi
             ftp = ReadDouble(stats, "ftp");
         }
 
-        return (userId, display.Trim(), ftp);
+        return (userId, whooshId, display.Trim(), ftp);
     }
 
     public async Task<IReadOnlyList<MyWhooshActivity>> ListActivitiesAsync(

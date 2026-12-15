@@ -29,8 +29,14 @@
             <DataTemplate DataType="{x:Type viewModels:AccountsViewModel}">
                 <views:AccountsPage />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type viewModels:CredentialVaultViewModel}">
+                <views:CredentialVaultPage />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type viewModels:ActivityLibraryViewModel}">
                 <views:ActivitiesPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type viewModels:IntervalsCalendarViewModel}">
+                <views:IntervalsCalendarPage />
             </DataTemplate>
             <DataTemplate DataType="{x:Type viewModels:SyncViewModel}">
                 <views:SyncPage />

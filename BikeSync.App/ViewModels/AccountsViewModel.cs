@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using BikeSync.App.Services;
 using BikeSync.Core.Abstractions;
@@ -16,8 +17,17 @@ public sealed class AccountCardViewModel
     public required PlatformDescriptor Descriptor { get; init; }
     public PlatformAccount? Account { get; init; }
     public required bool StravaConfigured { get; init; }
+    public VaultCredential? VaultEntry { get; init; }
 
     public bool IsConnected => Account is not null;
+    public bool HasVaultCredential => VaultEntry is not null;
+    public bool CanReconnectWithVault =>
+        IsConnected && HasInvalidCredentials && VaultEntry?.CanAutoLogin == true;
+    public string VaultStatusText => VaultEntry is null
+        ? string.Empty
+        : VaultEntry.AutoFill
+            ? "密码箱已保存登录凭据 · 失效时可一键重连"
+            : "密码箱已保存登录凭据 · 自动填入已关闭";
     public string Name => Descriptor.DisplayName;
     public string Tagline => Descriptor.Tagline;
     public string BrandColor => Descriptor.BrandColor;
@@ -71,20 +81,24 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
     private readonly AccountHealthService _health;
     private readonly NavigationService _navigation;
     private readonly NotificationService _notifications;
+    private readonly CredentialVaultService _vault;
 
     public AccountsViewModel(
         AppSession session,
         ConnectionService connections,
         AccountHealthService health,
         NavigationService navigation,
-        NotificationService notifications)
+        NotificationService notifications,
+        CredentialVaultService vault)
     {
         _session = session;
         _connections = connections;
         _health = health;
         _navigation = navigation;
         _notifications = notifications;
+        _vault = vault;
         _session.Changed += (_, _) => RebuildCards();
+        _vault.Changed += (_, _) => RebuildCards();
         RebuildCards();
     }
 
@@ -115,6 +129,12 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
     private string _password = string.Empty;
 
     [ObservableProperty]
+    private bool _rememberPassword = true;
+
+    [ObservableProperty]
+    private bool _isVaultPrefilled;
+
+    [ObservableProperty]
     private bool _isDisconnectOpen;
 
     [ObservableProperty]
@@ -128,6 +148,10 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
     public bool IsXingzheDialog => DialogCard?.Descriptor.Id == PlatformId.Xingzhe;
     public bool IsApiCredentialFormVisible => IsIntervalsDialog || IsRwgpsDialog;
     public bool IsAccountPasswordFormVisible => IsMyWhooshDialog || IsIgpsportDialog || IsXingzheDialog;
+    public bool ShowsRememberPassword => IsAccountPasswordFormVisible;
+    public string VaultFillHint => IsVaultPrefilled
+        ? "已从密码箱自动填入账号和密码，直接点击登录即可。"
+        : string.Empty;
     public string AccountIdentifierLabel => IsMyWhooshDialog
         ? "MyWhoosh 邮箱"
         : IsIgpsportDialog ? "iGPSPORT 手机号或邮箱" : "行者账号";
@@ -163,12 +187,18 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
         OnPropertyChanged(nameof(IsXingzheDialog));
         OnPropertyChanged(nameof(IsApiCredentialFormVisible));
         OnPropertyChanged(nameof(IsAccountPasswordFormVisible));
+        OnPropertyChanged(nameof(ShowsRememberPassword));
         OnPropertyChanged(nameof(AccountIdentifierLabel));
         OnPropertyChanged(nameof(AccountPasswordPlaceholder));
         OnPropertyChanged(nameof(DialogTitle));
         OnPropertyChanged(nameof(DialogDescription));
         OnPropertyChanged(nameof(DialogAuthHint));
         OnPropertyChanged(nameof(DialogPrimaryText));
+    }
+
+    partial void OnIsVaultPrefilledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(VaultFillHint));
     }
 
     partial void OnIsConnectingChanged(bool value)
@@ -209,6 +239,7 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
                 Descriptor = descriptor,
                 Account = account,
                 StravaConfigured = stravaConfigured,
+                VaultEntry = _vault.Find(descriptor.Id),
             });
         }
 
@@ -232,10 +263,23 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
 
         DialogCard = card;
         DialogError = string.Empty;
-        ApiKey = string.Empty;
-        AuthToken = string.Empty;
+        ApiKey = card.Account?.ApiKey ?? string.Empty;
+        AuthToken = card.Account?.AuthToken ?? string.Empty;
         Username = string.Empty;
         Password = string.Empty;
+        RememberPassword = true;
+        IsVaultPrefilled = false;
+
+        // Browser-style convenience: reuse the password saved in the vault so an
+        // expired login only needs one click instead of retyping the credentials.
+        if (VaultPlatforms.SupportsPasswordLogin(card.Descriptor.Id) &&
+            _vault.Find(card.Descriptor.Id) is { AutoFill: true } saved)
+        {
+            Username = saved.Username;
+            Password = saved.Password ?? string.Empty;
+            IsVaultPrefilled = !string.IsNullOrEmpty(Password);
+        }
+
         IsDialogOpen = true;
     }
 
@@ -301,12 +345,16 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
                 _ => throw new NotSupportedException(),
             };
 
+            await SaveToVaultAsync(DialogCard.Descriptor.Id);
+
             IsDialogOpen = false;
             DialogCard = null;
             ApiKey = string.Empty;
             AuthToken = string.Empty;
             Username = string.Empty;
             Password = string.Empty;
+            RememberPassword = true;
+            IsVaultPrefilled = false;
             _session.RefreshAccounts();
             RebuildCards();
             _notifications.Success($"已连接 {account.DisplayName}");
@@ -347,6 +395,97 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
 
     private bool CanConnect() => !IsConnecting;
 
+    private async Task SaveToVaultAsync(PlatformId platform)
+    {
+        if (!RememberPassword ||
+            !VaultPlatforms.SupportsPasswordLogin(platform) ||
+            string.IsNullOrWhiteSpace(Username) ||
+            string.IsNullOrEmpty(Password))
+        {
+            return;
+        }
+
+        try
+        {
+            await _vault.SaveAsync(platform, Username, Password, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // The platform login already succeeded; a vault write failure is not fatal.
+            _notifications.Warning("登录成功，但密码箱保存失败：" + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Signs in again with the password kept in the vault so an expired session can be
+    /// renewed from the platform card without opening the dialog.
+    /// </summary>
+    [RelayCommand]
+    private async Task ReconnectWithVaultAsync(AccountCardViewModel? card)
+    {
+        if (card is null || IsConnecting)
+        {
+            return;
+        }
+
+        var saved = _vault.Find(card.Descriptor.Id);
+        if (saved is null ||
+            !saved.CanAutoLogin ||
+            !VaultPlatforms.SupportsPasswordLogin(card.Descriptor.Id))
+        {
+            OpenConnect(card);
+            return;
+        }
+
+        IsConnecting = true;
+        string? error = null;
+        try
+        {
+            var account = card.Descriptor.Id switch
+            {
+                PlatformId.MyWhoosh => await _connections.ConnectMyWhooshAsync(
+                    saved.Username,
+                    saved.Password!,
+                    card.Account?.DeviceId,
+                    CancellationToken.None),
+                PlatformId.IGpsport => await _connections.ConnectIGpsportAsync(
+                    saved.Username,
+                    saved.Password!,
+                    CancellationToken.None),
+                PlatformId.Xingzhe => await _connections.ConnectXingzheAsync(
+                    saved.Username,
+                    saved.Password!,
+                    CancellationToken.None),
+                _ => throw new NotSupportedException(),
+            };
+
+            _session.RefreshAccounts();
+            RebuildCards();
+            _notifications.Success($"已使用密码箱凭据重新登录 {account.DisplayName}");
+        }
+        catch (Exception ex) when (ex is PlatformApiException
+                                       or PlatformConfigurationException
+                                       or HttpRequestException
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or InvalidOperationException
+                                       or OperationCanceledException)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            IsConnecting = false;
+        }
+
+        if (error is not null)
+        {
+            // Open the dialog prefilled so a changed password can be corrected.
+            _notifications.Error("密码箱自动重连失败：" + error);
+            OpenConnect(card);
+        }
+    }
+
     [RelayCommand]
     private void CancelDialog()
     {
@@ -361,6 +500,8 @@ public sealed partial class AccountsViewModel : ObservableObject, IPageAware
         AuthToken = string.Empty;
         Username = string.Empty;
         Password = string.Empty;
+        RememberPassword = true;
+        IsVaultPrefilled = false;
         DialogError = string.Empty;
     }
 
