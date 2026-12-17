@@ -85,6 +85,7 @@ public sealed class MyWhooshMemoryService : IDisposable
                 {
                     if (!TryAttach())
                     {
+                        RaiseChanged();
                         await DelayAsync(cancellationToken).ConfigureAwait(false);
                         continue;
                     }

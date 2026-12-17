@@ -9,15 +9,16 @@
              d:DesignWidth="1280">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="400" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="400" MinWidth="320" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" MinWidth="380" />
         </Grid.ColumnDefinitions>
 
         <!-- Live MyWhoosh data -->
         <Border Grid.Column="0"
                 Style="{StaticResource CardStyle}"
                 Padding="20"
-                Margin="0,0,12,0">
+                Margin="0,0,6,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
@@ -266,9 +267,21 @@
         </Border>
 
         <!-- Embedded Douyin -->
-        <Border Grid.Column="1"
+        <GridSplitter Grid.Column="1"
+                      Width="8"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      Background="Transparent"
+                      ResizeBehavior="PreviousAndNext"
+                      ResizeDirection="Columns"
+                      ShowsPreview="False"
+                      AutomationProperties.AutomationId="RideSplitter"
+                      ToolTip="拖动调整数据栏宽度" />
+
+        <Border Grid.Column="2"
                 Style="{StaticResource CardStyle}"
-                Padding="0">
+                Padding="0"
+                Margin="6,0,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
