@@ -1,0 +1,110 @@
+<UserControl x:Class="BikeSync.App.Views.DouyinOverlayPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignWidth="1080">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,10,12">
+            <Grid Margin="0,4,0,22">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="边骑边刷" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Text="抖音不再挤在页面里，而是作为一个可操作的悬浮窗浮在 MyWhoosh 上面。"
+                               Style="{StaticResource PageSubtitleStyle}"
+                               Margin="0,7,0,0" />
+                </StackPanel>
+                <Border Grid.Column="1"
+                        Style="{StaticResource PillStyle}"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="悬浮窗"
+                               FontSize="10"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource CardStyle}" Padding="22">
+                <StackPanel>
+                    <Grid>
+                        <StackPanel>
+                            <TextBlock Text="抖音悬浮窗" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="{Binding StatusText}"
+                                       Style="{StaticResource CaptionStyle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+                        <Ellipse Width="8" Height="8"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Top"
+                                 Margin="0,6,0,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="#66798E" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                        <ui:Button Content="{Binding OpenButtonText}"
+                                   Icon="{ui:SymbolIcon Symbol=Video24}"
+                                   Command="{Binding ToggleOverlayCommand}"
+                                   AutomationProperties.AutomationId="OpenDouyinOverlayButton"
+                                   Style="{StaticResource PrimaryButtonStyle}" />
+                        <ui:Button Content="恢复默认位置"
+                                   Icon="{ui:SymbolIcon Symbol=ArrowReset24}"
+                                   Command="{Binding ResetBoundsCommand}"
+                                   Margin="10,0,0,0" />
+                    </StackPanel>
+
+                    <Border Background="#0EFFFFFF"
+                            CornerRadius="10"
+                            Padding="14,10"
+                            Margin="0,18,0,0">
+                        <ui:ToggleSwitch Content="始终置顶（浮在 MyWhoosh 上方）"
+                                         IsChecked="{Binding IsTopmost, Mode=TwoWay}"
+                                         Margin="0" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Padding="22" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock Text="使用方式" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="1. 先把 MyWhoosh 打开并进入骑行，建议使用「窗口化」或「无边框全屏」。"
+                               Style="{StaticResource CaptionStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,10,0,0" />
+                    <TextBlock Text="2. 点击「打开抖音悬浮窗」，悬浮窗默认出现在屏幕右侧。"
+                               Style="{StaticResource CaptionStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                    <TextBlock Text="3. 拖动悬浮窗标题栏移动位置，拖动窗口边缘缩放大小；位置和大小会自动记住。"
+                               Style="{StaticResource CaptionStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                    <TextBlock Text="4. 悬浮窗里的抖音可以直接点击、滑动、输入，登录状态保存在本机。"
+                               Style="{StaticResource CaptionStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                    <TextBlock Text="注意：如果 MyWhoosh 使用「独占全屏」，系统会盖住所有悬浮窗，此时请改为窗口化或无边框全屏。"
+                               Style="{StaticResource CaptionStyle}"
+                               Foreground="#FBBF24"
+                               TextWrapping="Wrap"
+                               Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

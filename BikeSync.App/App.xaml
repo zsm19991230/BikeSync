@@ -38,8 +38,8 @@
             <DataTemplate DataType="{x:Type viewModels:IntervalsCalendarViewModel}">
                 <views:IntervalsCalendarPage />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type viewModels:RideLoungeViewModel}">
-                <views:RideLoungePage />
+            <DataTemplate DataType="{x:Type viewModels:DouyinOverlayViewModel}">
+                <views:DouyinOverlayPage />
             </DataTemplate>
             <DataTemplate DataType="{x:Type viewModels:SyncViewModel}">
                 <views:SyncPage />

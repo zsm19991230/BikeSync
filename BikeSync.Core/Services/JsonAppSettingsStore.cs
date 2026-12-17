@@ -80,7 +80,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                         : file.StravaRedirectUri,
                 },
                 RidingHud = ridingHud,
-                MyWhooshFtpWatts = file.MyWhooshFtpWatts,
+                DouyinOverlay = file.DouyinOverlay ?? new DouyinOverlaySettings(),
             };
         }
         finally
@@ -104,7 +104,7 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
                 StravaClientSecretProtected = _protector.Protect(settings.Strava.ClientSecret),
                 StravaRedirectUri = settings.Strava.RedirectUri,
                 RidingHud = settings.RidingHud,
-                MyWhooshFtpWatts = settings.MyWhooshFtpWatts,
+                DouyinOverlay = settings.DouyinOverlay,
             };
 
             _paths.EnsureCreated();
@@ -126,6 +126,6 @@ public sealed class JsonAppSettingsStore : IAppSettingsStore
         public string? StravaClientSecretProtected { get; set; }
         public string? StravaRedirectUri { get; set; }
         public RidingHudSettings? RidingHud { get; set; }
-        public double MyWhooshFtpWatts { get; set; }
+        public DouyinOverlaySettings? DouyinOverlay { get; set; }
     }
 }

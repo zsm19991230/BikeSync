@@ -10,7 +10,7 @@ public sealed class AppSettings
     public string IntervalsCalendarUrl { get; set; } = string.Empty;
     public StravaAppSettings Strava { get; set; } = new();
     public RidingHudSettings RidingHud { get; set; } = new();
-    public double MyWhooshFtpWatts { get; set; }
+    public DouyinOverlaySettings DouyinOverlay { get; set; } = new();
 
     public static AppSettings CreateDefault(string defaultDownloadDirectory) => new()
     {
@@ -20,7 +20,20 @@ public sealed class AppSettings
         IntervalsCalendarUrl = string.Empty,
         Strava = new StravaAppSettings(),
         RidingHud = new RidingHudSettings(),
+        DouyinOverlay = new DouyinOverlaySettings(),
     };
+}
+
+/// <summary>Window position, size and pin state of the always-on-top Douyin overlay.</summary>
+public sealed class DouyinOverlaySettings
+{
+    public int Left { get; set; } = int.MinValue;
+    public int Top { get; set; } = int.MinValue;
+    public int Width { get; set; } = 460;
+    public int Height { get; set; } = 820;
+
+    /// <summary>Keeps the Douyin window above MyWhoosh and other apps.</summary>
+    public bool Topmost { get; set; } = true;
 }
 
 /// <summary>

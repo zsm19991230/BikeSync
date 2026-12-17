@@ -9,7 +9,7 @@ public enum AppPage
     CredentialVault,
     Activities,
     IntervalsCalendar,
-    RideLounge,
+    DouyinOverlay,
     Sync,
     Settings,
 }

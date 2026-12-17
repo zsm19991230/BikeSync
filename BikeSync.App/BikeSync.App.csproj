@@ -11,7 +11,7 @@
     <RootNamespace>BikeSync.App</RootNamespace>
     <Product>骑迹同步 BikeSync</Product>
     <AssemblyTitle>骑迹同步</AssemblyTitle>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
@@ -23,12 +23,6 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="4.2.751201" />
-    <PackageReference Include="System.Collections.Immutable" Version="10.0.7" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.3" />
-    <PackageReference Include="System.Text.Encodings.Web" Version="10.0.3" />
-    <PackageReference Include="System.Text.Json" Version="10.0.3" />
-    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.1" />
@@ -40,25 +34,5 @@
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
   </ItemGroup>
-
-  <!-- CLRMD 的依赖要求 System.Collections.Immutable / DiagnosticSource / Text.Json 10.x，
-       而 .NET 8 运行时发布会复制自带的 8.x，导致干净机器上找不到 10.0.0.0。
-       构建和发布后用 NuGet 包里的 10.x 覆盖。 -->
-  <Target Name="UseClrmdDependencies" AfterTargets="Build;Publish">
-    <ItemGroup>
-      <ClrmdDependency10 Include="$(NuGetPackageRoot)system.collections.immutable\10.0.7\lib\net8.0\System.Collections.Immutable.dll" />
-      <ClrmdDependency10 Include="$(NuGetPackageRoot)system.diagnostics.diagnosticsource\10.0.3\lib\net8.0\System.Diagnostics.DiagnosticSource.dll" />
-      <ClrmdDependency10 Include="$(NuGetPackageRoot)system.text.encodings.web\10.0.3\lib\net8.0\System.Text.Encodings.Web.dll" />
-      <ClrmdDependency10 Include="$(NuGetPackageRoot)system.text.json\10.0.3\lib\net8.0\System.Text.Json.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(ClrmdDependency10)"
-          DestinationFolder="$(TargetDir)"
-          SkipUnchangedFiles="false"
-          Condition="'$(TargetDir)' != ''" />
-    <Copy SourceFiles="@(ClrmdDependency10)"
-          DestinationFolder="$(PublishDir)"
-          SkipUnchangedFiles="false"
-          Condition="'$(PublishDir)' != ''" />
-  </Target>
 
 </Project>

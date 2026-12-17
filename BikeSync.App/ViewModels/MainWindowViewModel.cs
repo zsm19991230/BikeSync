@@ -15,7 +15,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly CredentialVaultViewModel _credentialVault;
     private readonly ActivityLibraryViewModel _activities;
     private readonly IntervalsCalendarViewModel _intervalsCalendar;
-    private readonly RideLoungeViewModel _rideLounge;
+    private readonly DouyinOverlayViewModel _douyinOverlay;
     private readonly SyncViewModel _sync;
     private readonly SettingsViewModel _settings;
     private readonly AppSession _session;
@@ -31,7 +31,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         CredentialVaultViewModel credentialVault,
         ActivityLibraryViewModel activities,
         IntervalsCalendarViewModel intervalsCalendar,
-        RideLoungeViewModel rideLounge,
+        DouyinOverlayViewModel douyinOverlay,
         SyncViewModel sync,
         SettingsViewModel settings,
         AppSession session,
@@ -44,7 +44,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _credentialVault = credentialVault;
         _activities = activities;
         _intervalsCalendar = intervalsCalendar;
-        _rideLounge = rideLounge;
+        _douyinOverlay = douyinOverlay;
         _sync = sync;
         _settings = settings;
         _session = session;
@@ -59,7 +59,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new(AppPage.CredentialVault, "密码箱", SymbolRegular.LockClosed24, "加密保存的登录凭据"),
             new(AppPage.Activities, "活动库", SymbolRegular.VehicleBicycle24, "浏览并选择骑行记录"),
             new(AppPage.IntervalsCalendar, "计划日历", SymbolRegular.CalendarLtr24, "intervals.icu 训练计划"),
-            new(AppPage.RideLounge, "边骑边刷", SymbolRegular.Video24, "实时数据 + 内嵌抖音"),
+            new(AppPage.DouyinOverlay, "边骑边刷", SymbolRegular.Video24, "抖音悬浮窗 · 浮在 MyWhoosh 上层"),
             new(AppPage.Sync, "同步中心", SymbolRegular.ArrowSync24, "导入到目标平台"),
             new(AppPage.Settings, "设置", SymbolRegular.Settings24, "凭据与本地存储"),
         };
@@ -148,7 +148,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             AppPage.CredentialVault => _credentialVault,
             AppPage.Activities => _activities,
             AppPage.IntervalsCalendar => _intervalsCalendar,
-            AppPage.RideLounge => _rideLounge,
+            AppPage.DouyinOverlay => _douyinOverlay,
             AppPage.Sync => _sync,
             AppPage.Settings => _settings,
             _ => _dashboard,
