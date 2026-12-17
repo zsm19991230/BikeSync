@@ -14,6 +14,8 @@
 - **多平台持久登录**：Strava OAuth、intervals.icu 个人 API Key、Ride with GPS API Key + Auth Token、MyWhoosh / iGPSPORT / 行者账号登录。
 - **本地加密保险箱**：访问令牌、刷新令牌和 API Key 使用 Windows DPAPI（`CurrentUser`）加密后保存在本机。
 - **密码箱**：登录 MyWhoosh / iGPSPORT / 行者 时勾选「记住密码」，密码会用 DPAPI 加密写入本机 `vault.json`。登录失效时登录框自动填入账号密码，平台卡片还能「用密码箱凭据重连」；所有凭据可在「密码箱」页查看、显示/隐藏、开关自动填入或删除。
+- **边骑边刷**：左侧直接显示 MyWhoosh 游戏内的实时数据（功率、心率、踏频、速度）以及当前课程（课程名、间歇列表、目标瓦数、本组剩余、总进度），右侧内嵌抖音网页版，可以边骑 MyWhoosh 边刷视频；MyWhoosh 放后台即可。
+- **MyWhoosh 数据直读**：从游戏进程读取它已连接的骑行台/心率带数值和课程运行态（计时、暂停与游戏完全一致），不需要截图、OCR 或第二路蓝牙连接。
 - **拉取骑行数据**：按最近 30 天 / 90 天 / 今年 / 自定义日期范围获取活动，支持搜索、仅骑行筛选和多选。
 - **活动本地缓存**：每个账户最近一次成功拉取的活动会写入 `activity-cache.json`；启动应用和切换数据源时优先显示缓存，不再每次启动都请求平台。
 - **计划日历**：导入 intervals.icu 日历订阅（ICS），按月查看训练安排；支持滚轮切换月份、本地缓存与手动刷新。
@@ -54,7 +56,9 @@
 
 ## 环境要求
 
-- Windows 10 1809+ 或 Windows 11（WPF / DPAPI / ClearType）
+- Windows 10 2004（19041）+ 或 Windows 11（WPF / DPAPI / Bluetooth LE / ClearType）
+- Windows 10 2004（19041）+ 或 Windows 11（WPF / DPAPI / ClearType）
+- [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)（Windows 11 通常自带；内嵌抖音需要）
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)（从源码构建）
 - 使用框架依赖发布时，目标机器需要 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
 
@@ -90,7 +94,7 @@ dotnet publish BikeSync.App/BikeSync.App.csproj `
 
 ## 软件更新
 
-当前版本：**v1.4.0**。
+当前版本：**v1.5.0**。
 
 1. 打开「设置」→「软件更新」。
 2. 点击「检查更新」，应用会读取 GitHub Releases 的最新版本。
@@ -166,6 +170,19 @@ dotnet publish BikeSync.App/BikeSync.App.csproj `
 - 登录失效时：登录框会自动填入账号密码；也可以直接点击平台卡片上的「用密码箱凭据重连」一键恢复。
 - 密码使用 Windows DPAPI（`CurrentUser`）加密，只有当前 Windows 用户能解密；应用不上传、不写入日志，密码只用于换取新的登录令牌。
 - 在「密码箱」页可以显示/隐藏密码、关闭某条凭据的「自动填入」，或删除凭据。
+
+## 边骑边刷
+
+「边骑边刷」把 MyWhoosh 的实时数据和抖音放在同一个窗口里，适合单屏边骑边刷：
+
+1. 打开 MyWhoosh，连接骑行台和心率带并进入课程。
+2. 打开侧边栏「边骑边刷」，页面会自动连接 MyWhoosh 进程：
+   - 左侧显示游戏里的实时功率、心率、踏频、速度；
+   - 显示当前课程名称、全部间歇（目标与时长）、本组剩余时间和总进度。
+3. 目标瓦数按「课程 FTP 比例 × FTP」计算。首次使用在页面里填写一次 FTP（例如 202），之后自动保存；账号登录有效时也会自动从 MyWhoosh 资料读取。
+4. 右侧抖音网页版首次使用需要扫码/登录一次，登录状态保存在本机浏览器目录。
+
+> 实现方式为只读读取 MyWhoosh 进程内存，不修改游戏数据。MyWhoosh 大版本更新后内部结构可能变化，届时需要适配。抖音为网页版内嵌，功能以网页端为准。
 
 ## 使用流程
 

@@ -16,6 +16,9 @@ public partial class App : Application
     private Mutex? _singleInstanceMutex;
     private bool _ownsSingleInstanceMutex;
 
+    /// <summary>Service access for views that need to configure native controls.</summary>
+    public static IServiceProvider? Services { get; private set; }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -43,6 +46,7 @@ public partial class App : Application
         try
         {
             _host = new AppHost();
+            Services = _host.Services;
             _logger = _host.GetRequiredService<ILogger<App>>();
 
             var paths = _host.GetRequiredService<AppPaths>();

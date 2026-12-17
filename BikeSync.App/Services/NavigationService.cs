@@ -9,6 +9,7 @@ public enum AppPage
     CredentialVault,
     Activities,
     IntervalsCalendar,
+    RideLounge,
     Sync,
     Settings,
 }

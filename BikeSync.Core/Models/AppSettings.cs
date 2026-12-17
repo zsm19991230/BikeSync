@@ -10,6 +10,7 @@ public sealed class AppSettings
     public string IntervalsCalendarUrl { get; set; } = string.Empty;
     public StravaAppSettings Strava { get; set; } = new();
     public RidingHudSettings RidingHud { get; set; } = new();
+    public double MyWhooshFtpWatts { get; set; }
 
     public static AppSettings CreateDefault(string defaultDownloadDirectory) => new()
     {

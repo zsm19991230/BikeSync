@@ -8,7 +8,7 @@ using BikeSync.Core.Models;
 
 namespace BikeSync.Core.Providers;
 
-internal sealed record MyWhooshSession(
+public sealed record MyWhooshSession(
     string AccessToken,
     string DeviceId,
     string UserId,
@@ -16,7 +16,7 @@ internal sealed record MyWhooshSession(
     string DisplayName,
     double Ftp);
 
-internal sealed record MyWhooshActivity(
+public sealed record MyWhooshActivity(
     string Id,
     string Name,
     DateTimeOffset StartTime,
@@ -29,7 +29,7 @@ internal sealed record MyWhooshActivity(
 /// Minimal MyWhoosh Connect API client based on the public Android/web client flow.
 /// Only the access token is persisted; the account password is never stored.
 /// </summary>
-internal sealed class MyWhooshApi
+public sealed class MyWhooshApi
 {
     private const string LoginUrl = "https://services.mywhoosh.com/http-service/api/login";
     private const string ForceLogoutUrl = "https://connectapp-api.mywhoosh.com/auth/force-logout";

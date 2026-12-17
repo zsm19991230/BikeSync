@@ -41,6 +41,7 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<ActivityDetailService>();
         services.AddSingleton<MapTileService>();
         services.AddSingleton<IntervalsCalendarService>();
+        services.AddSingleton<MyWhooshMemoryService>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<ConnectionService>();
         services.AddSingleton<IProviderRegistry, ProviderRegistry>();
@@ -85,6 +86,7 @@ public sealed class AppHost : IDisposable
         services.AddSingleton<CredentialVaultViewModel>();
         services.AddSingleton<ActivityLibraryViewModel>();
         services.AddSingleton<IntervalsCalendarViewModel>();
+        services.AddSingleton<RideLoungeViewModel>();
         services.AddSingleton<SyncViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainWindowViewModel>();

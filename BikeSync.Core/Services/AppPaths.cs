@@ -21,6 +21,8 @@ public sealed class AppPaths
         // hit the platform again.
         ActivityFileCacheDirectory = Path.Combine(RootDirectory, "activity-files");
         MapTileCacheDirectory = Path.Combine(RootDirectory, "map-tiles");
+        // WebView2 keeps the Douyin login session here.
+        RidingBrowserDirectory = Path.Combine(RootDirectory, "riding-browser");
         // Keep the default inside the per-user application data directory. The Documents
         // folder is sometimes protected by Controlled Folder Access or an enterprise policy.
         DefaultDownloadDirectory = Path.Combine(RootDirectory, "exports");
@@ -36,6 +38,7 @@ public sealed class AppPaths
     public string LogDirectory { get; }
     public string ActivityFileCacheDirectory { get; }
     public string MapTileCacheDirectory { get; }
+    public string RidingBrowserDirectory { get; }
     public string DefaultDownloadDirectory { get; }
 
     public void EnsureCreated()
@@ -44,6 +47,7 @@ public sealed class AppPaths
         Directory.CreateDirectory(LogDirectory);
         Directory.CreateDirectory(ActivityFileCacheDirectory);
         Directory.CreateDirectory(MapTileCacheDirectory);
+        Directory.CreateDirectory(RidingBrowserDirectory);
         Directory.CreateDirectory(DefaultDownloadDirectory);
     }
 
