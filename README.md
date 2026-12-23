@@ -93,10 +93,15 @@ dotnet publish BikeSync.App/BikeSync.App.csproj `
 
 ## 软件更新
 
-当前版本：**v1.6.1**。
+当前版本：**v1.6.2**。
+
+下载地址（国内推荐 Gitee，速度更快）：
+
+- Gitee：https://gitee.com/zhaosanmao/bike-sync/releases
+- GitHub：https://github.com/zsm19991230/BikeSync/releases
 
 1. 打开「设置」→「软件更新」。
-2. 点击「检查更新」，应用会读取 GitHub Releases 的最新版本。
+2. 点击「检查更新」，应用会同时查询 Gitee 与 GitHub，优先使用 Gitee 的版本和下载地址。
 3. 发现新版本后点击「下载并安装」：
    - 下载 `BikeSync-win-x64.zip` 到本地数据目录的 `updates` 文件夹；
    - 解压到临时 staging 目录；

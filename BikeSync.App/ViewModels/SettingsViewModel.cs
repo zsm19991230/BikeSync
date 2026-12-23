@@ -709,7 +709,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageAware
     [RelayCommand]
     private void OpenReleasePage()
     {
-        var url = _availableUpdate?.ReleaseUri.ToString() ?? UpdateService.GitHubReleases.ToString();
+        var url = _availableUpdate?.ReleaseUri.ToString() ?? UpdateService.GiteeReleases.ToString();
         TryOpen(url);
     }
 

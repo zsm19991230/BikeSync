@@ -53,14 +53,33 @@ public sealed class UpdateService
 
     public async Task<UpdateInfo?> CheckAsync(CancellationToken cancellationToken)
     {
-        var gitHub = await TryGitHubAsync(cancellationToken).ConfigureAwait(false);
-        if (gitHub is not null)
+        // Query both mirrors at once, then prefer Gitee because it is much faster
+        // for riders in China. GitHub stays as the fallback source.
+        var giteeTask = TryGiteeAsync(cancellationToken);
+        var gitHubTask = TryGitHubAsync(cancellationToken);
+
+        var gitee = await WithTimeoutAsync(giteeTask, TimeSpan.FromSeconds(8), cancellationToken)
+            .ConfigureAwait(false);
+        if (gitee is not null && gitee.Version > CurrentVersion)
         {
-            return gitHub.Version > CurrentVersion ? gitHub : null;
+            var gitHub = await WithTimeoutAsync(gitHubTask, TimeSpan.FromSeconds(2), cancellationToken)
+                .ConfigureAwait(false);
+            return gitHub is not null && gitHub.Version > gitee.Version ? gitHub : gitee;
         }
 
-        var gitee = await TryGiteeAsync(cancellationToken).ConfigureAwait(false);
-        return gitee is not null && gitee.Version > CurrentVersion ? gitee : null;
+        var fromGitHub = await gitHubTask.ConfigureAwait(false);
+        return fromGitHub is not null && fromGitHub.Version > CurrentVersion ? fromGitHub : null;
+    }
+
+    private static async Task<UpdateInfo?> WithTimeoutAsync(
+        Task<UpdateInfo?> task,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        var completed = await Task
+            .WhenAny(task, Task.Delay(timeout, cancellationToken))
+            .ConfigureAwait(false);
+        return completed == task ? await task.ConfigureAwait(false) : null;
     }
 
     public async Task<PreparedUpdate> PrepareAsync(
