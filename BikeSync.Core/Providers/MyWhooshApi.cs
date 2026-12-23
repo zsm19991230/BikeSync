@@ -19,6 +19,7 @@ public sealed record MyWhooshSession(
 public sealed record MyWhooshActivity(
     string Id,
     string Name,
+    string RouteName,
     DateTimeOffset StartTime,
     double DistanceMeters,
     int DurationSeconds,
@@ -249,6 +250,7 @@ public sealed class MyWhooshApi
                 activities.Add(new MyWhooshActivity(
                     id,
                     name,
+                    ReadText(row, "routeName") ?? string.Empty,
                     start.Value.ToLocalTime(),
                     Math.Max(0, ReadDouble(row, "distance") * 1000),
                     ParseDuration(ReadText(row, "rideDuration")),

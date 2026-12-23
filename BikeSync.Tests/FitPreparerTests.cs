@@ -33,6 +33,144 @@ public sealed class FitPreparerTests
         Assert.Equal(300d, track.MaxPowerWatts);
     }
 
+    [Fact]
+    public void Prepare_rebuilds_session_summary_from_records()
+    {
+        var raw = SummaryFixture();
+
+        var prepared = FitPreparer.Prepare(raw, TimeZoneInfo.Utc, 200);
+
+        FitPreparer.Validate(prepared.Content, PlatformId.IGpsport);
+        var session = ReadSession(prepared.Content);
+        Assert.Equal(10000UL, session[13]); // 1000 m / 100 s = 10 m/s
+        Assert.Equal(12000UL, session[14]); // peak record speed
+        Assert.Equal(145UL, session[15]);   // average heart rate
+        Assert.Equal(150UL, session[16]);   // max heart rate
+        Assert.Equal(80UL, session[17]);
+        Assert.Equal(250UL, session[20]);   // max power, field 19 changed from 1 to 2 bytes
+        Assert.Equal(20UL, session[21]);    // ascent from altitude records
+    }
+
+    private static byte[] SummaryFixture()
+    {
+        const ulong begin = 1161259925;
+        var payload = new List<byte>();
+        payload.AddRange(Message(0, new (byte, byte, byte, ulong)[]
+        {
+            (0, 1, 0, 4), (1, 2, 0x84, 1),
+        }));
+        for (var i = 0; i < 100; i++)
+        {
+            payload.AddRange(Message(20, new (byte, byte, byte, ulong)[]
+            {
+                (253, 4, 0x86, begin + (ulong)i),
+                (3, 1, 0x02, i % 2 == 0 ? 140UL : 150UL),
+                (4, 1, 0x02, 80),
+                (5, 4, 0x86, (ulong)(i * 1000)),
+                (2, 2, 0x84, (ulong)(2500 + i)),
+                (6, 2, 0x84, i == 50 ? 12000UL : 10000UL),
+                (7, 2, 0x84, i == 60 ? 250UL : 200UL),
+            }));
+        }
+
+        // MyWhoosh writes the summary shifted by one field: 14 = average speed
+        // (zero after a re-upload), 16/17 = heart rate, 19 = max cadence (1 byte).
+        payload.AddRange(Message(18, new (byte, byte, byte, ulong)[]
+        {
+            (253, 4, 0x86, begin),
+            (2, 4, 0x86, begin),
+            (7, 4, 0x86, 100000),
+            (8, 4, 0x86, 100000),
+            (9, 4, 0x86, 100000),
+            (14, 2, 0x84, 0),
+            (16, 1, 0x02, 140),
+            (17, 1, 0x02, 150),
+            (18, 1, 0x02, 80),
+            (19, 1, 0x02, 90),
+            (20, 2, 0x84, 200),
+            (21, 2, 0x84, 250),
+            (22, 2, 0x84, 50),
+        }));
+        payload.AddRange(Message(34, new (byte, byte, byte, ulong)[]
+        {
+            (253, 4, 0x86, begin),
+            (5, 4, 0x86, 1792329152),
+        }));
+
+        return Finish(payload);
+    }
+
+    private static Dictionary<byte, ulong> ReadSession(byte[] raw)
+    {
+        var definitions = new Dictionary<int, List<(byte Id, byte Size)>>();
+        var result = new Dictionary<byte, ulong>();
+        var pos = (int)raw[0];
+        var end = raw.Length - 2;
+        var recording = false;
+        while (pos < end)
+        {
+            var header = raw[pos++];
+            var local = header & 0x0F;
+            if ((header & 0x40) != 0)
+            {
+                var global = BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(pos + 2, 2));
+                var fieldCount = raw[pos + 4];
+                pos += 5;
+                var fields = new List<(byte, byte)>(fieldCount);
+                for (var i = 0; i < fieldCount; i++)
+                {
+                    fields.Add((raw[pos], raw[pos + 1]));
+                    pos += 3;
+                }
+
+                definitions[local] = fields;
+                recording = global == 18;
+                continue;
+            }
+
+            var definition = definitions[local];
+            var length = definition.Sum(field => (int)field.Size);
+            if (recording)
+            {
+                var offset = pos;
+                foreach (var (id, size) in definition)
+                {
+                    ulong value = size switch
+                    {
+                        1 => raw[offset],
+                        2 => BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(offset, 2)),
+                        4 => BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(offset, 4)),
+                        _ => 0,
+                    };
+                    result[id] = value;
+                    offset += size;
+                }
+            }
+
+            pos += length;
+        }
+
+        return result;
+    }
+
+    private static byte[] Finish(List<byte> payload)
+    {
+        var header = new byte[14];
+        header[0] = 14;
+        header[1] = 0x20;
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4, 4), (uint)payload.Count);
+        ".FIT"u8.CopyTo(header.AsSpan(8, 4));
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(12, 2), Crc(header.AsSpan(0, 12)));
+
+        var output = new byte[header.Length + payload.Count + 2];
+        header.CopyTo(output, 0);
+        payload.CopyTo(output, header.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            output.AsSpan(output.Length - 2, 2),
+            Crc(output.AsSpan(0, output.Length - 2)));
+        return output;
+    }
+
     private static byte[] Fixture(ulong[] powers, ulong duration)
     {
         const ulong begin = 1161259925;

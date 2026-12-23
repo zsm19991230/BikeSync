@@ -39,7 +39,7 @@ public sealed class MyWhooshProvider : IPlatformProvider
                 Platform = PlatformId.MyWhoosh,
                 AccountId = account.Id,
                 AccountName = account.DisplayName,
-                Name = row.Name,
+                Name = ResolveName(row),
                 SportType = "VirtualRide",
                 StartTime = row.StartTime,
                 LocalStartTime = row.StartTime.DateTime,
@@ -96,9 +96,37 @@ public sealed class MyWhooshProvider : IPlatformProvider
         throw new PlatformConfigurationException(
             "MyWhoosh 不提供公开的活动上传接口，请选择 iGPSPORT 作为导入目标。");
 
-    private static string RequireToken(PlatformAccount account)
+    /// <summary>
+    /// MyWhoosh loses the workout title when a ride is uploaded again after a failed
+    /// upload: those rows come back as "Ride". Fall back to the route name so the
+    /// imported activity still has a meaningful title.
+    /// </summary>
+    private static string ResolveName(MyWhooshActivity activity)
     {
-        if (string.IsNullOrWhiteSpace(account.AccessToken))
+        var title = activity.Name?.Trim() ?? string.Empty;
+        if (!IsGenericTitle(title))
+        {
+            return title;
+        }
+
+        var route = activity.RouteName?.Trim() ?? string.Empty;
+        if (route.Length > 0)
+        {
+            return "MyWhoosh - " + route;
+        }
+
+        return "MyWhoosh - " + activity.StartTime.ToString("MM-dd HH:mm");
+    }
+
+    private static bool IsGenericTitle(string title) =>
+        title.Length == 0 ||
+        title.Equals("Ride", StringComparison.OrdinalIgnoreCase) ||
+        title.Equals("MyWhoosh Ride", StringComparison.OrdinalIgnoreCase) ||
+        title.Equals("骑行", StringComparison.OrdinalIgnoreCase) ||
+        title.Equals("MyWhoosh 骑行", StringComparison.OrdinalIgnoreCase);
+
+    private static string RequireToken(PlatformAccount account)
+    {        if (string.IsNullOrWhiteSpace(account.AccessToken))
         {
             throw new PlatformApiException(
                 PlatformId.MyWhoosh,

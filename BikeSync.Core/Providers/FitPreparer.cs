@@ -61,19 +61,18 @@ internal static class FitPreparer
         var timer = (session.Number(8) ?? throw new InvalidDataException("session 缺少计时时长。")) / 1000d;
         var elapsed = (session.Number(7) ?? (ulong)Math.Round(timer * 1000)) / 1000d;
 
-        double? maxSpeed = null;
-        foreach (var record in records)
+        // MyWhoosh writes the session summary shifted by one field (average speed in
+        // field 14, heart rate in 16/17, power in 20/21) and drops the average speed
+        // entirely when a ride is uploaded again. Rebuild the standard FIT fields from
+        // the per-second records so iGPSPORT shows the real speed, heart rate and power.
+        var recordSummary = BuildRecordSummary(records, timer, session);
+        if (recordSummary is null)
         {
-            var speed = record.Number(73) ?? record.Number(6);
-            if (speed is { } value)
+            var hasSpeed = records.Any(record => record.Number(73) is not null || record.Number(6) is not null);
+            if (!hasSpeed)
             {
-                maxSpeed = Math.Max(maxSpeed ?? 0, value);
+                throw new InvalidDataException("record 中没有速度采样。");
             }
-        }
-
-        if (maxSpeed is null)
-        {
-            throw new InvalidDataException("record 中没有速度采样。");
         }
 
         var metrics = TryCalculateMetrics(records, timer, elapsed, ftp);
@@ -85,9 +84,61 @@ internal static class FitPreparer
         var sessionReplacements = new Dictionary<byte, (byte Size, byte Base, ulong Value)>
         {
             [253] = (4, 0x86, end),
-            [15] = (2, 0x84, Math.Min(65535, (ulong)Math.Round(maxSpeed.Value))),
-            [125] = (4, 0x86, (ulong)Math.Round(maxSpeed.Value)),
         };
+        if (recordSummary is { } s)
+        {
+            if (s.AverageSpeedMetersPerSecond is { } averageSpeed)
+            {
+                sessionReplacements[13] = (2, 0x84, ScaleSpeed(averageSpeed, ushort.MaxValue));
+                sessionReplacements[124] = (4, 0x86, ScaleSpeed(averageSpeed, uint.MaxValue));
+            }
+
+            if (s.MaxSpeedMetersPerSecond is { } maxSpeed)
+            {
+                sessionReplacements[14] = (2, 0x84, ScaleSpeed(maxSpeed, ushort.MaxValue));
+                sessionReplacements[125] = (4, 0x86, ScaleSpeed(maxSpeed, uint.MaxValue));
+            }
+
+            if (s.AverageHeartRate is { } averageHeartRate)
+            {
+                sessionReplacements[15] = (1, 0x02, (ulong)averageHeartRate);
+            }
+
+            if (s.MaxHeartRate is { } maxHeartRate)
+            {
+                sessionReplacements[16] = (1, 0x02, (ulong)maxHeartRate);
+            }
+
+            if (s.AverageCadence is { } averageCadence)
+            {
+                sessionReplacements[17] = (1, 0x02, (ulong)averageCadence);
+            }
+
+            if (s.MaxCadence is { } maxCadence)
+            {
+                sessionReplacements[18] = (1, 0x02, (ulong)maxCadence);
+            }
+
+            if (s.AveragePowerWatts is { } averagePower)
+            {
+                sessionReplacements[19] = (2, 0x84, (ulong)averagePower);
+            }
+
+            if (s.MaxPowerWatts is { } maxPower)
+            {
+                sessionReplacements[20] = (2, 0x84, (ulong)maxPower);
+            }
+
+            if (s.AscentMeters is { } ascent)
+            {
+                sessionReplacements[21] = (2, 0x84, (ulong)ascent);
+            }
+
+            if (s.DescentMeters is { } descent)
+            {
+                sessionReplacements[22] = (2, 0x84, (ulong)descent);
+            }
+        }
         if (metrics is { } m)
         {
             sessionReplacements[34] = (2, 0x84, m.NormalizedPower);
@@ -174,7 +225,7 @@ internal static class FitPreparer
                 ToLatitude(record.Number(0)),
                 ToLongitude(record.Number(1)),
                 ToAltitude(record.Number(2)),
-                ToScaled(record.Number(6), 1000),
+                ToScaled(record.Number(73) ?? record.Number(6), 1000),
                 ToInt(record.Number(3)),
                 ToInt(record.Number(4)),
                 ToInt(record.Number(7)),
@@ -202,6 +253,132 @@ internal static class FitPreparer
 
     private static int? ToInt(ulong? raw) =>
         raw is null ? null : (int)raw.Value;
+
+    private sealed record RecordSummary(
+        double? AverageSpeedMetersPerSecond,
+        double? MaxSpeedMetersPerSecond,
+        int? AverageHeartRate,
+        int? MaxHeartRate,
+        int? AverageCadence,
+        int? MaxCadence,
+        int? AveragePowerWatts,
+        int? MaxPowerWatts,
+        int? AscentMeters,
+        int? DescentMeters);
+
+    private static ulong ScaleSpeed(double metersPerSecond, ulong max) =>
+        (ulong)Math.Clamp(Math.Round(metersPerSecond * 1000), 0, max);
+
+    /// <summary>
+    /// Recomputes the activity summary from the per-second records. The averages follow
+    /// the FIT convention (distance / timer for speed) so they match the game.
+    /// </summary>
+    private static RecordSummary? BuildRecordSummary(
+        IReadOnlyList<FitMessage> records,
+        double timer,
+        FitMessage session)
+    {
+        if (records.Count == 0)
+        {
+            return null;
+        }
+
+        var speeds = new List<double>(records.Count);
+        var heartRates = new List<int>(records.Count);
+        var cadences = new List<int>(records.Count);
+        var powers = new List<int>(records.Count);
+        double? previousAltitude = null;
+        var altitudeSamples = 0;
+        var ascent = 0d;
+        var descent = 0d;
+
+        foreach (var record in records)
+        {
+            var speed = record.Number(73) ?? record.Number(6);
+            if (speed is { } speedValue)
+            {
+                speeds.Add(speedValue / 1000d);
+            }
+
+            if (record.Number(3) is { } heartRate)
+            {
+                heartRates.Add((int)heartRate);
+            }
+
+            if (record.Number(4) is { } cadence)
+            {
+                cadences.Add((int)cadence);
+            }
+
+            if (record.Number(7) is { } power)
+            {
+                powers.Add((int)power);
+            }
+
+            if (record.Number(2) is { } altitudeRaw)
+            {
+                var altitude = altitudeRaw / 5d - 500d;
+                altitudeSamples++;
+                if (previousAltitude is { } previous)
+                {
+                    var delta = altitude - previous;
+                    if (delta > 0)
+                    {
+                        ascent += delta;
+                    }
+                    else
+                    {
+                        descent -= delta;
+                    }
+                }
+
+                previousAltitude = altitude;
+            }
+        }
+
+        if (speeds.Count == 0 && heartRates.Count == 0 && powers.Count == 0)
+        {
+            return null;
+        }
+
+        double? averageSpeed = null;
+        var distance = session.Number(9);
+        if (timer > 0 && distance is > 0)
+        {
+            var fromDistance = distance.Value / 100d / timer;
+            // Guard against broken summaries (for example a re-uploaded ride whose
+            // distance and timer came from different sessions).
+            if (fromDistance is > 0 and <= 40)
+            {
+                averageSpeed = fromDistance;
+            }
+        }
+
+        if (averageSpeed is null && speeds.Count > 0)
+        {
+            averageSpeed = speeds.Average();
+        }
+
+        return new RecordSummary(
+            averageSpeed,
+            speeds.Count > 0 ? speeds.Max() : null,
+            AveragePositive(heartRates),
+            heartRates.Count > 0 ? heartRates.Max() : null,
+            AveragePositive(cadences),
+            cadences.Count > 0 ? cadences.Max() : null,
+            powers.Count > 0 ? (int)Math.Round(powers.Average()) : null,
+            powers.Count > 0 ? powers.Max() : null,
+            altitudeSamples > 1 ? (int)Math.Round(ascent) : null,
+            altitudeSamples > 1 ? (int)Math.Round(descent) : null);
+    }
+
+    private static int? AveragePositive(IReadOnlyList<int> values)
+    {
+        var positive = values.Where(value => value > 0).ToArray();
+        return positive.Length >= 10
+            ? (int)Math.Round(positive.Average())
+            : null;
+    }
 
     private static PowerMetrics? TryCalculateMetrics(
         IReadOnlyList<FitMessage> records,
@@ -501,20 +678,26 @@ internal static class FitPreparer
             var offset = 1;
             foreach (var field in Definition.Fields)
             {
-                fields.Add(field.Id);
-                fields.Add(field.Size);
-                fields.Add(field.Base);
-                if (remaining.Remove(field.Id, out var replacement))
+                if (remaining.TryGetValue(field.Id, out var replacement) &&
+                    replacement.Size == field.Size &&
+                    replacement.Base == field.Base)
                 {
-                    if (replacement.Size != field.Size || replacement.Base != field.Base)
-                    {
-                        throw new InvalidDataException($"FIT 汇总字段 {field.Id} 类型不匹配。");
-                    }
-
+                    remaining.Remove(field.Id);
+                    fields.Add(field.Id);
+                    fields.Add(field.Size);
+                    fields.Add(field.Base);
                     AppendNumber(payload, replacement.Value, field.Size, Definition.BigEndian);
+                }
+                else if (remaining.ContainsKey(field.Id))
+                {
+                    // The replacement has a different field type. Drop the old field and
+                    // append the corrected one below; FIT parsers map fields by id.
                 }
                 else
                 {
+                    fields.Add(field.Id);
+                    fields.Add(field.Size);
+                    fields.Add(field.Base);
                     payload.AddRange(RawData.AsSpan(offset, field.Size).ToArray());
                 }
 
