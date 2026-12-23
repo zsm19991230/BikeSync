@@ -93,7 +93,7 @@ dotnet publish BikeSync.App/BikeSync.App.csproj `
 
 ## 软件更新
 
-当前版本：**v1.6.2**。
+当前版本：**v1.6.3**。
 
 下载地址（国内推荐 Gitee，速度更快）：
 

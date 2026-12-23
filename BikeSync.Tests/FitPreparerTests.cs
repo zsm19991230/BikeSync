@@ -51,13 +51,34 @@ public sealed class FitPreparerTests
         Assert.Equal(20UL, session[21]);    // ascent from altitude records
     }
 
-    private static byte[] SummaryFixture()
+    [Fact]
+    public void Prepare_keeps_mywhoosh_session_layout_used_by_igpsport()
+    {
+        var raw = SummaryFixture(manufacturer: 331);
+
+        var prepared = FitPreparer.Prepare(raw, TimeZoneInfo.Utc, 200);
+
+        FitPreparer.Validate(prepared.Content, PlatformId.IGpsport);
+        var session = ReadSession(prepared.Content);
+        Assert.Equal(10000UL, session[13]); // iGPSPORT prefers 13 for the average speed
+        Assert.Equal(10000UL, session[14]); // MyWhoosh layout: average speed
+        Assert.False(session.ContainsKey(15)); // never invent a standard average heart rate
+        Assert.Equal(145UL, session[16]);   // average heart rate
+        Assert.Equal(150UL, session[17]);   // max heart rate
+        Assert.Equal(80UL, session[18]);    // average cadence
+        Assert.Equal(80UL, session[19]);    // max cadence stays one byte
+        Assert.Equal(200UL, session[20]);   // average power
+        Assert.Equal(250UL, session[21]);   // max power
+        Assert.Equal(50UL, session[22]);    // existing ascent is kept
+    }
+
+    private static byte[] SummaryFixture(ulong manufacturer = 1)
     {
         const ulong begin = 1161259925;
         var payload = new List<byte>();
         payload.AddRange(Message(0, new (byte, byte, byte, ulong)[]
         {
-            (0, 1, 0, 4), (1, 2, 0x84, 1),
+            (0, 1, 0, 4), (1, 2, 0x84, manufacturer),
         }));
         for (var i = 0; i < 100; i++)
         {
