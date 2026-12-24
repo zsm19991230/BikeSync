@@ -73,7 +73,25 @@ public sealed class FitPreparerTests
         Assert.Equal(50UL, session[22]);    // existing ascent is kept
     }
 
-    private static byte[] SummaryFixture(ulong manufacturer = 1)
+    [Fact]
+    public void Prepare_uses_the_same_layout_for_a_normal_mywhoosh_export()
+    {
+        // A first-time export already carries its averages; a re-uploaded activity only
+        // loses field 14 (average speed). Both must land on the same session layout.
+        var raw = SummaryFixture(manufacturer: 331, averageSpeed: 6698);
+
+        var prepared = FitPreparer.Prepare(raw, TimeZoneInfo.Utc, 200);
+
+        FitPreparer.Validate(prepared.Content, PlatformId.IGpsport);
+        var session = ReadSession(prepared.Content);
+        Assert.Equal(10000UL, session[14]); // distance / timer wins over the stored value
+        Assert.Equal(12000UL, session[15]);
+        Assert.Equal(145UL, session[16]);
+        Assert.Equal(80UL, session[18]);
+        Assert.Equal(50UL, session[22]);
+    }
+
+    private static byte[] SummaryFixture(ulong manufacturer = 1, ulong averageSpeed = 0)
     {
         const ulong begin = 1161259925;
         var payload = new List<byte>();
@@ -104,7 +122,7 @@ public sealed class FitPreparerTests
             (7, 4, 0x86, 100000),
             (8, 4, 0x86, 100000),
             (9, 4, 0x86, 100000),
-            (14, 2, 0x84, 0),
+            (14, 2, 0x84, averageSpeed),
             (16, 1, 0x02, 140),
             (17, 1, 0x02, 150),
             (18, 1, 0x02, 80),
