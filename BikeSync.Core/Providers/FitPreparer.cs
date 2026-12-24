@@ -62,11 +62,11 @@ internal static class FitPreparer
         var timer = (session.Number(8) ?? throw new InvalidDataException("session 缺少计时时长。")) / 1000d;
         var elapsed = (session.Number(7) ?? (ulong)Math.Round(timer * 1000)) / 1000d;
 
-        // MyWhoosh exports its session summary in a vendor layout: field 14 holds the
-        // average speed, 16/17 heart rate, 18/19 cadence, 20/21 power and 22 ascent.
-        // iGPSPORT reads exactly that layout (16/18/20 are the averages), so writing the
-        // Garmin-standard positions made iGPSPORT show the maximums instead. Fill the
-        // vendor layout for MyWhoosh files and keep standard FIT files standard.
+        // Both iGPSPORT and MyWhoosh use a session layout that differs from the Garmin
+        // standard: field 14 holds the average speed, 15 the maximum speed, 16/17 heart
+        // rate, 18/19 cadence, 20/21 power and 22 ascent. That is why iGPSPORT's own
+        // exports look "shifted" and why the standard positions only ever leaked the
+        // maximums through (16/18/20 are the averages here).
         var isMyWhoosh = messages.Any(m => m.Definition.Global == FileIdGlobal && m.Number(1) == 331);
         var recordSummary = BuildRecordSummary(records, timer, session);
         if (recordSummary is null)
@@ -90,103 +90,59 @@ internal static class FitPreparer
         };
         if (recordSummary is { } s)
         {
-            if (isMyWhoosh)
+            if (s.AverageSpeedMetersPerSecond is { } averageSpeed)
             {
-                if (s.AverageSpeedMetersPerSecond is { } averageSpeed)
-                {
-                    var scaled = ScaleSpeed(averageSpeed, ushort.MaxValue);
-                    sessionReplacements[13] = (2, 0x84, scaled);
-                    sessionReplacements[14] = (2, 0x84, scaled);
-                }
-
-                if (s.AverageHeartRate is { } averageHeartRate)
-                {
-                    sessionReplacements[16] = (1, 0x02, (ulong)averageHeartRate);
-                }
-
-                if (s.MaxHeartRate is { } maxHeartRate)
-                {
-                    sessionReplacements[17] = (1, 0x02, (ulong)maxHeartRate);
-                }
-
-                if (s.AverageCadence is { } averageCadence)
-                {
-                    sessionReplacements[18] = (1, 0x02, (ulong)averageCadence);
-                }
-
-                if (s.MaxCadence is { } maxCadence)
-                {
-                    sessionReplacements[19] = (1, 0x02, (ulong)Math.Min(maxCadence, byte.MaxValue));
-                }
-
-                if (s.AveragePowerWatts is { } averagePower)
-                {
-                    sessionReplacements[20] = (2, 0x84, (ulong)averagePower);
-                }
-
-                if (s.MaxPowerWatts is { } maxPower)
-                {
-                    sessionReplacements[21] = (2, 0x84, (ulong)maxPower);
-                }
-
-                if (session.Number(22) is not (> 0 and < 20000) && s.AscentMeters is { } ascent)
-                {
-                    sessionReplacements[22] = (2, 0x84, (ulong)ascent);
-                }
+                sessionReplacements[14] = (2, 0x84, ScaleSpeed(averageSpeed, ushort.MaxValue));
+                sessionReplacements[124] = (4, 0x86, ScaleSpeed(averageSpeed, uint.MaxValue));
             }
-            else
+
+            if (s.MaxSpeedMetersPerSecond is { } maxSpeed)
             {
-                if (s.AverageSpeedMetersPerSecond is { } averageSpeed)
-                {
-                    sessionReplacements[13] = (2, 0x84, ScaleSpeed(averageSpeed, ushort.MaxValue));
-                    sessionReplacements[124] = (4, 0x86, ScaleSpeed(averageSpeed, uint.MaxValue));
-                }
+                sessionReplacements[15] = (2, 0x84, ScaleSpeed(maxSpeed, ushort.MaxValue));
+                sessionReplacements[125] = (4, 0x86, ScaleSpeed(maxSpeed, uint.MaxValue));
+            }
 
-                if (s.MaxSpeedMetersPerSecond is { } maxSpeed)
-                {
-                    sessionReplacements[14] = (2, 0x84, ScaleSpeed(maxSpeed, ushort.MaxValue));
-                    sessionReplacements[125] = (4, 0x86, ScaleSpeed(maxSpeed, uint.MaxValue));
-                }
+            if (s.AverageHeartRate is { } averageHeartRate)
+            {
+                sessionReplacements[16] = (1, 0x02, (ulong)averageHeartRate);
+            }
 
-                if (s.AverageHeartRate is { } averageHeartRate)
-                {
-                    sessionReplacements[15] = (1, 0x02, (ulong)averageHeartRate);
-                }
+            if (s.MaxHeartRate is { } maxHeartRate)
+            {
+                sessionReplacements[17] = (1, 0x02, (ulong)maxHeartRate);
+            }
 
-                if (s.MaxHeartRate is { } maxHeartRate)
-                {
-                    sessionReplacements[16] = (1, 0x02, (ulong)maxHeartRate);
-                }
+            if (s.AverageCadence is { } averageCadence)
+            {
+                sessionReplacements[18] = (1, 0x02, (ulong)averageCadence);
+            }
 
-                if (s.AverageCadence is { } averageCadence)
-                {
-                    sessionReplacements[17] = (1, 0x02, (ulong)averageCadence);
-                }
+            if (s.MaxCadence is { } maxCadence)
+            {
+                sessionReplacements[19] = (1, 0x02, (ulong)Math.Min(maxCadence, byte.MaxValue));
+            }
 
-                if (s.MaxCadence is { } maxCadence)
-                {
-                    sessionReplacements[18] = (1, 0x02, (ulong)maxCadence);
-                }
+            if (s.AveragePowerWatts is { } averagePower)
+            {
+                sessionReplacements[20] = (2, 0x84, (ulong)averagePower);
+            }
 
-                if (s.AveragePowerWatts is { } averagePower)
-                {
-                    sessionReplacements[19] = (2, 0x84, (ulong)averagePower);
-                }
+            if (s.MaxPowerWatts is { } maxPower)
+            {
+                sessionReplacements[21] = (2, 0x84, (ulong)maxPower);
+            }
 
-                if (s.MaxPowerWatts is { } maxPower)
-                {
-                    sessionReplacements[20] = (2, 0x84, (ulong)maxPower);
-                }
+            // MyWhoosh already writes the ascent its own summary shows (and zeroes the
+            // average speed on re-uploads); other exports keep the descent there.
+            var keepAscent = isMyWhoosh && session.Number(22) is (> 0 and < 20000);
+            if (!keepAscent && s.AscentMeters is { } ascent)
+            {
+                sessionReplacements[22] = (2, 0x84, (ulong)ascent);
+            }
 
-                if (s.AscentMeters is { } ascent)
-                {
-                    sessionReplacements[21] = (2, 0x84, (ulong)ascent);
-                }
-
-                if (s.DescentMeters is { } descent)
-                {
-                    sessionReplacements[22] = (2, 0x84, (ulong)descent);
-                }
+            if (!isMyWhoosh && s.DescentMeters is { } descent)
+            {
+                sessionReplacements[23] = (2, 0x84, (ulong)descent);
             }
         }
         if (metrics is { } m)

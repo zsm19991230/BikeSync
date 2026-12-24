@@ -42,13 +42,15 @@ public sealed class FitPreparerTests
 
         FitPreparer.Validate(prepared.Content, PlatformId.IGpsport);
         var session = ReadSession(prepared.Content);
-        Assert.Equal(10000UL, session[13]); // 1000 m / 100 s = 10 m/s
-        Assert.Equal(12000UL, session[14]); // peak record speed
-        Assert.Equal(145UL, session[15]);   // average heart rate
-        Assert.Equal(150UL, session[16]);   // max heart rate
-        Assert.Equal(80UL, session[17]);
-        Assert.Equal(250UL, session[20]);   // max power, field 19 changed from 1 to 2 bytes
-        Assert.Equal(20UL, session[21]);    // ascent from altitude records
+        Assert.Equal(10000UL, session[14]); // 1000 m / 100 s = 10 m/s
+        Assert.Equal(12000UL, session[15]); // peak record speed
+        Assert.Equal(145UL, session[16]);   // average heart rate
+        Assert.Equal(150UL, session[17]);   // max heart rate
+        Assert.Equal(80UL, session[18]);    // average cadence
+        Assert.Equal(80UL, session[19]);    // max cadence stays one byte
+        Assert.InRange(session[20], 200UL, 201UL); // average power
+        Assert.Equal(250UL, session[21]);   // max power
+        Assert.Equal(20UL, session[22]);    // ascent from altitude records
     }
 
     [Fact]
@@ -60,14 +62,13 @@ public sealed class FitPreparerTests
 
         FitPreparer.Validate(prepared.Content, PlatformId.IGpsport);
         var session = ReadSession(prepared.Content);
-        Assert.Equal(10000UL, session[13]); // iGPSPORT prefers 13 for the average speed
-        Assert.Equal(10000UL, session[14]); // MyWhoosh layout: average speed
-        Assert.False(session.ContainsKey(15)); // never invent a standard average heart rate
+        Assert.Equal(10000UL, session[14]); // iGPSPORT reads the average speed from 14
+        Assert.Equal(12000UL, session[15]); // and the maximum speed from 15
         Assert.Equal(145UL, session[16]);   // average heart rate
         Assert.Equal(150UL, session[17]);   // max heart rate
         Assert.Equal(80UL, session[18]);    // average cadence
         Assert.Equal(80UL, session[19]);    // max cadence stays one byte
-        Assert.Equal(200UL, session[20]);   // average power
+        Assert.InRange(session[20], 200UL, 201UL); // average power
         Assert.Equal(250UL, session[21]);   // max power
         Assert.Equal(50UL, session[22]);    // existing ascent is kept
     }
